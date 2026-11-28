@@ -1,4 +1,33 @@
 import { I18N } from '/assets/i18n.js';
+import {
+  FAQ_DATA,
+  renderDalaLogoSvg,
+  renderKvkkPurposeNotice,
+  renderTurkishRenewalTerms,
+  renderGlobalFooter,
+  renderCookieConsentUi,
+  renderPrivacyView,
+  renderTermsView,
+  renderFaqView,
+  renderContactView,
+  renderReportView,
+  renderUnsubscribeView,
+  renderNotFoundView,
+  initConstellationCanvas
+} from '/assets/compliance-views.js';
+
+function loadSavedCookieConsent() {
+  try {
+    const raw = localStorage.getItem('mihenk_cookie_consent_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { decided: true, modalOpen: false, analytics: Boolean(parsed.analytics) };
+    }
+  } catch {
+    // ignore
+  }
+  return { decided: false, modalOpen: false, analytics: false };
+}
 
 const state = {
   lang: localStorage.getItem('mihenk_lang') || 'tr',
@@ -23,11 +52,16 @@ const state = {
   buyerPricing: null,
   buyerModalOpen: false,
   upgradeModal: null,
+  upgradeTermsAccepted: false,
   verifyData: null,
   tamperResult: null,
   tamperText: '',
   forgeForm: null,
   sim: { sellers: 25, dealsPerSeller: 8, viralRate: 4, proPriceTry: 890 },
+  cookie: loadSavedCookieConsent(),
+  contactState: { contactResult: null, newsletterResult: null },
+  reportState: { targetUrl: '', targetSlug: '', result: null },
+  unsubState: { loading: false, result: null, error: null },
   toast: null
 };
 
@@ -134,18 +168,35 @@ function parseRoute() {
     state.routeParam = verifyMatch[1] ? decodeURIComponent(verifyMatch[1]) : null;
     return;
   }
+  const unsubMatch = p.match(/^\/unsubscribe(?:\/([^/]+))?$/);
+  if (unsubMatch) {
+    state.view = 'unsubscribe';
+    state.routeParam = unsubMatch[1] ? decodeURIComponent(unsubMatch[1]) : (search.get('token') || null);
+    return;
+  }
   if (p === '/login') { state.view = 'login'; state.routeParam = null; return; }
   if (p === '/register') { state.view = 'register'; state.routeParam = null; return; }
   if (p === '/forgot-password') { state.view = 'forgot'; state.routeParam = null; return; }
   if (p === '/reset-password') { state.view = 'reset'; state.routeParam = null; return; }
-  if (p === '/landing') { state.view = 'landing'; state.routeParam = null; return; }
+  if (p === '/' || p === '/landing') { state.view = p === '/' && state.user ? 'dashboard' : 'landing'; state.routeParam = null; return; }
   if (p === '/app') { state.view = 'dashboard'; state.routeParam = null; return; }
   if (p === '/forge') { state.view = 'forge'; state.routeParam = null; return; }
   if (p === '/admin') { state.view = 'admin'; state.routeParam = null; return; }
   if (p === '/business') { state.view = 'business'; state.routeParam = null; return; }
+  if (p === '/privacy') { state.view = 'privacy'; state.routeParam = null; return; }
+  if (p === '/terms') { state.view = 'terms'; state.routeParam = null; return; }
+  if (p === '/faq') { state.view = 'faq'; state.routeParam = null; return; }
+  if (p === '/contact') { state.view = 'contact'; state.routeParam = null; return; }
+  if (p === '/report') {
+    state.view = 'report';
+    state.routeParam = null;
+    state.reportState.targetUrl = search.get('target') || state.reportState.targetUrl || '';
+    state.reportState.targetSlug = search.get('slug') || state.reportState.targetSlug || '';
+    return;
+  }
 
-  state.view = state.user ? 'dashboard' : 'landing';
-  state.routeParam = null;
+  state.view = 'not_found';
+  state.routeParam = p;
 }
 
 function navigate(url) {
@@ -361,7 +412,21 @@ async function loadVerifier(sealId) {
 
 async function loadCurrentView() {
   await ensureAuthAndPricing();
-  if (['landing', 'login', 'register', 'forgot', 'reset', 'business'].includes(state.view)) {
+  if (['landing', 'login', 'register', 'forgot', 'reset', 'business', 'privacy', 'terms', 'faq', 'contact', 'report', 'not_found'].includes(state.view)) {
+    render();
+  } else if (state.view === 'unsubscribe') {
+    if (state.routeParam) {
+      state.unsubState = { loading: true, result: null, error: null };
+      render();
+      try {
+        const res = await apiFetch(`/api/unsubscribe/${encodeURIComponent(state.routeParam)}`);
+        state.unsubState = { loading: false, result: res, error: null };
+      } catch (err) {
+        state.unsubState = { loading: false, result: null, error: err.message };
+      }
+    } else {
+      state.unsubState = { loading: false, result: null, error: 'Geçerli bir abonelik çıkış bağlantısı belirtilmedi.' };
+    }
     render();
   } else if (state.view === 'dashboard') {
     await refreshDashboard(true);
@@ -456,43 +521,42 @@ function renderTopbar() {
   const isBuyer = state.view === 'buyer';
   const u = state.user;
   return `
-    <header class="topbar no-print">
+    <header class="topbar no-print" role="banner">
       <div class="topbar-inner">
-        <div class="brand" data-nav="${u ? '/app' : '/'}">
-          <div class="brand-wordmark">MIHENK<span class="brand-asterisk">*</span></div>
-        </div>
+        <a class="brand" href="${u ? '/app' : '/'}" data-nav="${u ? '/app' : '/'}" aria-label="MIHENK Ana Sayfa">
+          ${renderDalaLogoSvg(24)}
+          <span class="brand-wordmark">MIHENK</span>
+        </a>
 
         ${isBuyer ? `
-          <div class="nav-pills">
-            <button class="btn btn-sm" data-nav="${u ? '/app' : '/'}">${escapeHtml(u ? t('buyerBackToDash') : t('navLanding'))}</button>
-          </div>
+          <nav class="nav-pills" aria-label="Alıcı gezinme">
+            <button class="nav-pill" data-nav="${u ? '/app' : '/'}">${escapeHtml(u ? t('buyerBackToDash') : t('navLanding'))}</button>
+            <button class="nav-pill" data-nav="/verify">${escapeHtml(t('navVerify'))}</button>
+            <button class="nav-pill" data-nav="/faq">SSS</button>
+          </nav>
         ` : `
-          <nav class="nav-pills">
+          <nav class="nav-pills" aria-label="Ana menü">
             <button class="nav-pill ${state.view === 'landing' ? 'active' : ''}" data-nav="/landing">${escapeHtml(t('navLanding'))}</button>
             ${u ? `<button class="nav-pill ${state.view === 'dashboard' ? 'active' : ''}" data-nav="/app">${escapeHtml(t('navDashboard'))}</button>` : ''}
             ${u ? `<button class="nav-pill ${state.view === 'forge' ? 'active' : ''}" data-nav="/forge">${escapeHtml(t('navForge'))}</button>` : ''}
             <button class="nav-pill ${state.view === 'verify' ? 'active' : ''}" data-nav="/verify">${escapeHtml(t('navVerify'))}</button>
             <button class="nav-pill ${state.view === 'business' ? 'active' : ''}" data-nav="/business">${escapeHtml(t('navBusiness'))}</button>
+            <button class="nav-pill ${state.view === 'faq' ? 'active' : ''}" data-nav="/faq">SSS</button>
+            <button class="nav-pill ${state.view === 'contact' ? 'active' : ''}" data-nav="/contact">İletişim</button>
             ${u?.role === 'owner' ? `<button class="nav-pill ${state.view === 'admin' ? 'active' : ''}" data-nav="/admin">${escapeHtml(t('navAdmin'))}</button>` : ''}
           </nav>
         `}
 
         <div class="topbar-right">
           ${!isBuyer && u ? `
-            <div class="sse-badge ${state.sseConnected ? '' : 'off'}">
-              <span class="dot-pulse"></span>
-              <span>${escapeHtml(state.sseConnected ? t('liveStreamOn') : t('liveStreamOff'))}</span>
-            </div>
-            <span class="badge ${u.plan === 'agency' ? 'badge-emerald' : u.plan === 'pro' ? 'badge-gold' : ''}">
-              ${escapeHtml(u.plan.toUpperCase())}
-            </span>
-            ${u.plan !== 'agency' ? `<button class="btn-nav-sunset" id="top-upgrade-btn">${escapeHtml(t('upgradeBtn'))}</button>` : ''}
+            <span class="badge badge-iris">${escapeHtml(u.name)} · ${escapeHtml(String(u.plan || 'free').toUpperCase())}</span>
+            ${u.plan !== 'agency' ? `<button class="btn-nav-iris" id="top-upgrade-btn">${escapeHtml(t('upgradeBtn'))}</button>` : ''}
             <button class="btn btn-sm" id="logout-btn">${escapeHtml(t('logoutBtn'))}</button>
           ` : !isBuyer ? `
-            <button class="btn btn-sm" data-nav="/login">${escapeHtml(t('navLogin'))}</button>
-            <button class="btn-nav-sunset" data-nav="/register">${escapeHtml(t('navRegister'))}</button>
+            <button class="nav-pill" data-nav="/login">${escapeHtml(t('navLogin'))}</button>
+            <button class="btn-nav-iris" data-nav="/register">${escapeHtml(t('navRegister'))}</button>
           ` : ''}
-          <div class="lang-switch">
+          <div class="lang-switch" role="group" aria-label="Dil seçimi">
             <button class="lang-btn ${state.lang === 'tr' ? 'active' : ''}" data-lang="tr">TR</button>
             <button class="lang-btn ${state.lang === 'en' ? 'active' : ''}" data-lang="en">EN</button>
           </div>
@@ -506,166 +570,160 @@ function renderLanding() {
   const s = state.publicPricing?.settings || { pro_price_try: 890, agency_price_try: 2990 };
   return `
     <main class="container">
-      <section class="hero-split-card">
+      <section class="dala-hero">
         <div>
-          <span class="eyebrow">B2B CANLI TEKLİF & ANLAŞMA KOMUTA MASASI</span>
+          <span class="eyebrow">CANLI TEKLİF ODASI &amp; SHA-256 ANLAŞMA MOTORU</span>
           <h1 class="hero-display">Teklif gönderme. Anlaşmayı mühürle.</h1>
           <p class="hero-subtext">
             Statik PDF dosyalarında müşteri kaybetmeyi bitirin. MIHENK, kapsam ve ödeme planını canlı deneyimletir,
             alıcı tereddütlerini X-Ray ile ölçer ve mutabakatı SHA-256 ile kilitler.
           </p>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-            <button class="btn btn-vermillion" data-nav="${state.user ? '/app' : '/register'}">
+          <div class="hero-actions">
+            <button class="btn-iris" data-nav="${state.user ? '/app' : '/register'}">
               ${state.user ? 'Komuta Merkezini Aç' : 'Ücretsiz Başla'} →
             </button>
-            <button class="btn btn-carbon" data-nav="/deal/ai-ticaret-buyume-2026?demo=1">
-              Canlı Demo Odası
+            <button class="btn-ghost" data-nav="/deal/ai-ticaret-buyume-2026?demo=1">
+              Canlı Demo Odasını Aç
             </button>
           </div>
         </div>
 
-        <div class="hero-visual-tile">
-          <div class="hero-visual-grid">
-            <div class="command-tile-dark">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span class="mono" style="font-size:12px;letter-spacing:0.3px;color:#99a1af">MIHENK* DEAL ENGINE</span>
-                <span class="mono" style="font-size:12px;color:#ffffff">LIVE</span>
-              </div>
-              <div class="connector-row">
-                <span>01 · Kapsam & Hız Fiziği</span>
-                <span class="vermillion-node"></span>
-              </div>
-              <div class="connector-row">
-                <span>02 · X-Ray Tereddüt Radarı</span>
-                <span class="vermillion-node"></span>
-              </div>
-              <div class="connector-row">
-                <span>03 · Gizli Taban Marj Kalkanı</span>
-                <span class="vermillion-node"></span>
-              </div>
-              <div class="connector-row" style="border-color:rgba(228,43,12,0.75)">
-                <span class="mono" style="font-size:13px">04 · SHA-256 Mühür</span>
-                <span class="mono" style="font-size:12px;color:#ffffff;display:inline-flex;align-items:center;gap:6px"><span class="vermillion-node"></span>LOCKED</span>
-              </div>
-            </div>
-
-            <div class="partner-mosaic">
-              <div class="partner-cell"><span style="color:#4a5565">01</span><strong>Yazılım</strong></div>
-              <div class="partner-cell"><span style="color:#4a5565">02</span><strong>Ajanslar</strong></div>
-              <div class="partner-cell"><span style="color:#4a5565">03</span><strong>Freelance</strong></div>
-              <div class="partner-cell"><span style="color:#4a5565">04</span><strong>Danışman</strong></div>
-              <div class="partner-cell"><span style="color:#4a5565">05</span><strong>B2B SaaS</strong></div>
-              <div class="partner-cell"><span style="color:#e42b0c">*</span><strong>Kurumsal</strong></div>
-            </div>
-          </div>
+        <div class="constellation-stage">
+          <canvas
+            id="constellation-canvas"
+            class="constellation-canvas"
+            role="img"
+            aria-label="MIHENK canlı teklif ve anlaşma zekâsı takımyıldızı görselleştirmesi"
+          ></canvas>
         </div>
       </section>
 
-      <section class="trust-band">
-        <div class="stat-row-3">
-          <div>
-            <div class="stat-number mono">100/100</div>
-            <div class="stat-label">Mobil PageSpeed Performans, Erişilebilirlik, En İyi Uygulama ve SEO skoru</div>
-          </div>
-          <div>
-            <div class="stat-number mono">SHA-256</div>
-            <div class="stat-label">Her onaylanan kapsam ve ödeme takvimi için değiştirilemez kriptografik mühür</div>
-          </div>
-          <div>
-            <div class="stat-number mono">&lt;60sn</div>
-            <div class="stat-label">Sektör şablonlarıyla marj korumalı canlı anlaşma odası kurulum süresi</div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section-block">
-        <div class="section-display-header">
-          <span class="eyebrow">OPERASYONEL YETENEKLER</span>
-          <h2>Her teklif bir kontrol masasıdır</h2>
-          <p>Renk gürültüsü yok, karmaşık PDF eki yok. Yalnızca karar verdiren net finansal fizik.</p>
-        </div>
-        <div class="grid-3">
-          <article class="feature-card">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a5565" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
-            <h3>Etkileşimli Kapsam Fiziği</h3>
-            <p>Müşteriniz opsiyonel modülleri, teslim hızını ve taksit planını canlı seçerken gizli taban kâr marjınız sunucuda korunur.</p>
-            <a href="/deal/ai-ticaret-buyume-2026?demo=1" data-nav="/deal/ai-ticaret-buyume-2026?demo=1" style="font-size:14px;font-weight:500;margin-top:auto">Canlı odayı incele →</a>
-          </article>
-          <article class="feature-card">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a5565" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="21" y1="12" x2="18" y2="12"/></svg>
-            <h3>X-Ray Tereddüt Radarı</h3>
-            <p>Alıcının hangi bölümde duraksadığını ve çıkış niyetini canlı görün; otonom kalkan kârınızı delmeden hızlı karar teklifi açsın.</p>
-            <a href="/business" data-nav="/business" style="font-size:14px;font-weight:500;margin-top:auto">Gelir etkisini simüle et →</a>
-          </article>
-          <article class="feature-card">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a5565" stroke-width="1.5"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/><polyline points="9 12 11 14 15 10"/></svg>
-            <h3>SHA-256 Kapsam Mührü</h3>
-            <p>Onaylanan her modül ve vade kanonik JSON ile mühürlenir. Kapsam kayması tartışmaları biter, resmi PDF çıktısı anında hazırdır.</p>
-            <a href="/verify" data-nav="/verify" style="font-size:14px;font-weight:500;margin-top:auto">Mühür doğrulayıcıya git →</a>
-          </article>
-        </div>
-      </section>
-
-      <section class="section-block">
-        <div class="section-display-header">
-          <span class="eyebrow">ABONELİK PLANLARI</span>
-          <h2>Şeffaf, ölçeklenebilir SaaS fiyatlandırması</h2>
-          <p>Ücretsiz başlayın, ilk anlaşmanızı kapattığınızda Pro veya Ajans katmanına geçin.</p>
-        </div>
-        <div class="grid-3">
-          <div class="pricing-card">
-            <div>
-              <span class="eyebrow">BAŞLANGIÇ</span>
-              <div class="mono" style="font-size:40px;font-weight:300;letter-spacing:-1.2px;margin:16px 0;color:#101828">₺0 <span style="font-size:14px;color:#4a5565">/ ay</span></div>
-              <ul style="padding-left:18px;font-size:16px;color:#4a5565;line-height:1.6">
-                <li>Ayda 3 aktif Canlı Teklif Odası</li>
-                <li>SHA-256 Kriptografik Mühürleme</li>
-                <li>Resmi PDF sözleşme çıktısı</li>
-              </ul>
-            </div>
-            <button class="btn" data-nav="${state.user ? '/app' : '/register'}" style="width:100%;margin-top:24px">Ücretsiz Başla</button>
-          </div>
-
-          <div class="pricing-card featured">
-            <div>
-              <span class="badge badge-gold">EN POPÜLER · PRO</span>
-              <div class="mono" style="font-size:40px;font-weight:300;letter-spacing:-1.2px;margin:16px 0;color:#101828">${escapeHtml(formatMoney(s.pro_price_try, 'TRY'))} <span style="font-size:14px;color:#4a5565">/ ay</span></div>
-              <ul style="padding-left:18px;font-size:16px;color:#101828;line-height:1.6">
-                <li>Sınırsız Canlı Teklif Odası</li>
-                <li>Otonom Gizli Kalkan (Exit-Intent)</li>
-                <li>Tam X-Ray Tereddüt Radarı</li>
-              </ul>
-            </div>
-            <button class="btn btn-vermillion" data-choose-plan="pro" style="width:100%;margin-top:24px">Pro Plana Geç →</button>
-          </div>
-
-          <div class="pricing-card">
-            <div>
-              <span class="eyebrow">AJANS & KURUMSAL</span>
-              <div class="mono" style="font-size:40px;font-weight:300;letter-spacing:-1.2px;margin:16px 0;color:#101828">${escapeHtml(formatMoney(s.agency_price_try, 'TRY'))} <span style="font-size:14px;color:#4a5565">/ ay</span></div>
-              <ul style="padding-left:18px;font-size:16px;color:#4a5565;line-height:1.6">
-                <li>Pro plandaki her şey + çoklu ekip</li>
-                <li>Ödeme linki & tahsilat yönlendirme</li>
-                <li>Öncelikli kurulum ve webhook API</li>
-              </ul>
-            </div>
-            <button class="btn btn-carbon" data-choose-plan="agency" style="width:100%;margin-top:24px">Ajans Planına Geç</button>
-          </div>
-        </div>
-      </section>
-
-      <footer class="site-footer no-print">
+      <section class="metric-strip" aria-label="Temel performans göstergeleri">
         <div>
-          <strong style="font-size:18px;letter-spacing:-0.025em">MIHENK<span style="color:#e42b0c">*</span></strong>
-          <div style="color:#99a1af;margin-top:4px">Canlı Teklif, Tereddüt Radarı & SHA-256 Kapsam Mührü</div>
+          <div class="metric-value">100/100</div>
+          <div class="metric-label">Yerel yazı tipi, sıfır yurt dışı IP aktarımı ve WCAG AAA erişilebilirlik.</div>
         </div>
-        <div style="display:flex;gap:16px;flex-wrap:wrap">
-          <a href="/verify" data-nav="/verify" style="color:#ffffff">Mühür Doğrula</a>
-          <a href="/business" data-nav="/business" style="color:#ffffff">Gelir Simülatörü</a>
-          <a href="/sitemap.xml" target="_blank" rel="noopener" style="color:#99a1af">Sitemap</a>
-          <a href="/robots.txt" target="_blank" rel="noopener" style="color:#99a1af">Robots.txt</a>
+        <div>
+          <div class="metric-value">SHA-256</div>
+          <div class="metric-label">Her onaylanan kapsam kurcalanamaz kriptografik parmak iziyle mühürlenir.</div>
         </div>
-      </footer>
+        <div>
+          <div class="metric-value">&lt;60sn</div>
+          <div class="metric-label">İlk etkileşimli canlı anlaşma odanızı kurup müşterinize paylaşma süresi.</div>
+        </div>
+      </section>
+
+      <section class="dala-section">
+        <div class="dala-split">
+          <div>
+            <span class="eyebrow">01 · X-RAY TEREDDÜT RADARI</span>
+            <h2 class="dala-heading-lg">Müşterinin nerede duraksadığını görün.</h2>
+          </div>
+          <div>
+            <p class="dala-body">
+              PDF teklif gönderdiğinizde müşteri fiyat tablosunda mı yoksa teslimat süresinde mi kararsız kaldı asla bilemezsiniz.
+              MIHENK, alıcının açıp kapattığı modülleri, bekleme süresini ve çıkış niyetini canlı olarak satıcı kokpitine aktarır.
+            </p>
+            <div class="constellation-dots" aria-hidden="true">
+              <span class="dot-iris"></span><span class="dot-muted"></span><span class="dot-muted"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="dala-section" style="border-top:1px solid var(--hairline)">
+        <div class="dala-split">
+          <div>
+            <p class="dala-body">
+              Alıcıya asla görünmeyen Gizli Taban Marj Kalkanı, tereddüt eşiği aşıldığında yalnızca sizin belirlediğiniz taban kârın üzerinde kalarak 24 saatlik süreli koruma teklifi açar.
+            </p>
+            <button class="btn-ghost" data-nav="/verify">SHA-256 Doğrulama Laboratuvarını Dene →</button>
+          </div>
+          <div>
+            <span class="eyebrow">02 · GİZLİ TABAN MARJ KALKANI</span>
+            <h2 class="dala-heading-lg">Kâr marjınızı kaybetmeden anlaşma kapatın.</h2>
+          </div>
+        </div>
+      </section>
+
+      <section class="dala-section" style="border-top:1px solid var(--hairline)">
+        <span class="eyebrow">03 · ŞEFFAF FİYATLANDIRMA (KDV DAHİL)</span>
+        <h2 class="dala-heading-lg">Ücretsiz başlayın, büyüdükçe ölçekleyin.</h2>
+        <p class="dala-body">6502 sayılı TKHK uyarınca tüm ücretler KDV dahildir; gizli ücret veya cayma cezası yoktur.</p>
+
+        <div class="pricing-grid">
+          <div class="panel">
+            <span class="badge">Başlangıç</span>
+            <div class="price-figure">₺0 <span class="price-period">/ ay</span></div>
+            <ul class="feature-list">
+              <li>3 adet canlı anlaşma odası</li>
+              <li>Modüler kapsam ve hız seçimi</li>
+              <li>SHA-256 kriptografik mühür</li>
+              <li>KVKK uyumlu yerel altyapı</li>
+            </ul>
+            <button class="btn" style="width:100%" data-nav="${state.user ? '/app' : '/register'}">Ücretsiz Başla</button>
+          </div>
+
+          <div class="panel panel-highlight">
+            <span class="badge badge-iris">En Popüler · Pro</span>
+            <div class="price-figure">${escapeHtml(formatMoney(s.pro_price_try, 'TRY'))} <span class="price-period">/ ay (KDV Dahil)</span></div>
+            <ul class="feature-list">
+              <li>Sınırsız canlı anlaşma odası</li>
+              <li>X-Ray tereddüt radarı ve canlı bildirim</li>
+              <li>Otonom 24 saatlik taban marj kalkanı</li>
+              <li>Tek tıkla cezasız iptal garantisi</li>
+            </ul>
+            <button class="btn-iris" style="width:100%" data-choose-plan="pro">Pro Planı Seç →</button>
+          </div>
+
+          <div class="panel">
+            <span class="badge badge-saffron">Ajans &amp; Ekip</span>
+            <div class="price-figure">${escapeHtml(formatMoney(s.agency_price_try, 'TRY'))} <span class="price-period">/ ay (KDV Dahil)</span></div>
+            <ul class="feature-list">
+              <li>Pro plandaki tüm özellikler</li>
+              <li>Çoklu ekip ve özel marka odaları</li>
+              <li>Öncelikli destek ve webhook entegrasyonu</li>
+              <li>Kurumsal faturalama &amp; SLA</li>
+            </ul>
+            <button class="btn" style="width:100%" data-choose-plan="agency">Ajans Planını Seç</button>
+          </div>
+        </div>
+
+        ${renderTurkishRenewalTerms('Pro / Ajans Planları', `${formatMoney(s.pro_price_try, 'TRY')} – ${formatMoney(s.agency_price_try, 'TRY')} / ay`)}
+      </section>
+
+      <section class="dala-section" style="border-top:1px solid var(--hairline)">
+        <div class="dala-split" style="align-items:end;margin-bottom:24px">
+          <div>
+            <span class="eyebrow">04 · SIK SORULAN SORULAR</span>
+            <h2 class="dala-heading-lg" style="margin-bottom:0">Merak edilenler.</h2>
+          </div>
+          <div style="text-align:right">
+            <button class="btn-ghost" data-nav="/faq">Tüm Soruları Gör →</button>
+          </div>
+        </div>
+        <div class="faq-list">
+          ${FAQ_DATA.slice(0, 4).map((item, idx) => `
+            <details class="faq-item" ${idx === 0 ? 'open' : ''}>
+              <summary>${escapeHtml(item.q)}</summary>
+              <div class="faq-answer">${escapeHtml(item.a)}</div>
+            </details>
+          `).join('')}
+        </div>
+      </section>
+
+      <section class="dala-section" style="border-top:1px solid var(--hairline)">
+        <div class="dala-split" style="align-items:center">
+          <div>
+            <span class="eyebrow">HEMEN DENEYİN</span>
+            <h2 class="dala-heading-lg">İlk canlı teklifinizi 60 saniyede mühürleyin.</h2>
+          </div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+            <button class="btn-iris" data-nav="/register">Ücretsiz Hesap Oluştur →</button>
+            <button class="btn-ghost" data-nav="/contact">İletişim &amp; Bülten</button>
+          </div>
+        </div>
+      </section>
     </main>
   `;
 }
@@ -688,7 +746,12 @@ function renderAuthForm(mode) {
           ` : ''}
           <div class="field"><label>E-Posta *</label><input class="input" type="email" name="email" required placeholder="ad@sirket.com" /></div>
           <div class="field"><label>Şifre *</label><input class="input" type="password" name="password" required minlength="${isReg ? '10' : '6'}" placeholder="••••••••••" /></div>
-          <button class="btn btn-gold" type="submit" style="width:100%;padding:0.8rem">
+          <div style="margin:12px 0">
+            ${renderKvkkPurposeNotice(isReg
+              ? 'Ad-soyad, şirket ve e-posta bilgileriniz yalnızca MIHENK hesabınızı oluşturmak, teklif odalarınızı yönetmek ve oturum güvenliğinizi sağlamak amacıyla işlenir.'
+              : 'E-posta adresiniz yalnızca kimlik doğrulama ve yetkisiz erişim koruması amacıyla işlenir.')}
+          </div>
+          <button class="btn-iris" type="submit" style="width:100%">
             ${isReg ? 'Hesabı Oluştur ve Başla' : 'Güvenli Giriş Yap'}
           </button>
         </form>
@@ -835,9 +898,42 @@ function renderAdmin() {
         </aside>
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-top:24px">
         <div class="section-header">
-          <h2 class="section-title">🛡️ Güvenlik & Şüpheli Hareket İzleyici (Audit Log)</h2>
+          <h2 class="section-title">⚖️ Telif (5846 FSEK) &amp; Kullanıcı İçeriği Bildirimleri</h2>
+          <span class="badge badge-saffron">${(state.adminData?.reports || []).filter((r) => r.status === 'open').length} Açık Bildirim</span>
+        </div>
+        ${(state.adminData?.reports || []).length === 0 ? `<p style="color:var(--text-muted);font-size:14px">Henüz telif veya kullanıcı içeriği bildirimi bulunmuyor.</p>` : `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Kod</th><th>Tür</th><th>Hedef</th><th>Bildiren</th><th>Durum</th><th>İşlem</th></tr></thead>
+              <tbody>
+                ${(state.adminData?.reports || []).map((r) => `
+                  <tr>
+                    <td class="mono">${escapeHtml(r.id)}</td>
+                    <td><span class="badge badge-saffron">${escapeHtml(r.report_type)}</span></td>
+                    <td class="mono" style="font-size:12px">${escapeHtml(r.target_deal_slug || r.target_url || '-')}</td>
+                    <td>${escapeHtml(r.reporter_name)} (${escapeHtml(r.reporter_email)})<div style="font-size:12px;color:var(--color-ash-gray)">${escapeHtml(r.reason)}</div></td>
+                    <td><span class="badge ${r.status === 'open' ? 'badge-danger' : 'badge-verdant'}">${escapeHtml(r.status)}</span></td>
+                    <td>
+                      ${r.status === 'open' ? `
+                        <div style="display:flex;gap:6px;flex-wrap:wrap">
+                          <button class="btn btn-danger btn-sm" data-report-action="takedown" data-report-id="${escapeHtml(r.id)}">İçeriği Kaldır</button>
+                          <button class="btn btn-sm" data-report-action="dismiss" data-report-id="${escapeHtml(r.id)}">Reddet</button>
+                        </div>
+                      ` : `<span style="font-size:12px;color:var(--color-ash-gray)">${escapeHtml(r.admin_note || 'Tamamlandı')}</span>`}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+
+      <div class="card" style="margin-top:24px">
+        <div class="section-header">
+          <h2 class="section-title">🛡️ Güvenlik &amp; Şüpheli Hareket İzleyici (Audit Log)</h2>
           <span class="badge badge-emerald">Son ${state.securityLogs.length} Olay</span>
         </div>
         <div style="overflow-x:auto">
@@ -1079,6 +1175,10 @@ function renderBuyerRoom() {
           </div>
           <div style="display:flex;gap:0.65rem;flex-wrap:wrap" class="no-print"><button class="btn btn-gold" id="print-contract-btn">${escapeHtml(t('printBtn'))}</button><button class="btn btn-emerald" data-nav="/verify/${escapeHtml(seal.sealId)}">${escapeHtml(t('viewSeal'))}</button></div>
         </div>
+        <div class="user-content-notice no-print">
+          <span>Bu anlaşma odası içeriği ilgili satıcı kullanıcı (<strong>${escapeHtml(deal.seller_company)}</strong>) tarafından oluşturulmuştur.</span>
+          <a href="/report?slug=${encodeURIComponent(deal.slug)}&target=${encodeURIComponent(window.location.href)}" data-nav="/report?slug=${encodeURIComponent(deal.slug)}">Telif (5846 FSEK) / İçeriği Bildir →</a>
+        </div>
         <div class="viral-footer no-print"><a href="/register" data-nav="/register">${escapeHtml(t('poweredBy'))} →</a></div>
       </main>
     `;
@@ -1160,6 +1260,11 @@ function renderBuyerRoom() {
         </aside>
       </div>
 
+      <div class="user-content-notice no-print">
+        <span>Bu anlaşma odası içeriği ilgili satıcı kullanıcı (<strong>${escapeHtml(deal.seller_company)}</strong>) tarafından oluşturulmuştur.</span>
+        <a href="/report?slug=${encodeURIComponent(deal.slug)}" data-nav="/report?slug=${encodeURIComponent(deal.slug)}">Telif (5846 FSEK) / İçeriği Bildir →</a>
+      </div>
+
       <div class="viral-footer no-print"><a href="/register" data-nav="/register">${escapeHtml(t('poweredBy'))} →</a></div>
 
       ${state.buyerModalOpen ? `
@@ -1172,9 +1277,10 @@ function renderBuyerRoom() {
               <div class="field"><label>${escapeHtml(t('buyerEmailLabel'))}</label><input class="input" type="email" name="email" placeholder="ad@sirket.com" required /></div>
               <div class="field"><label>${escapeHtml(t('buyerCompanyLabel'))}</label><input class="input" name="company" value="${escapeHtml(deal.client_company)}" /></div>
               <div class="field"><label>${escapeHtml(t('buyerNoteLabel'))}</label><textarea class="textarea" name="note" rows="2" maxlength="500"></textarea></div>
+              <div style="margin:12px 0">${renderKvkkPurposeNotice('Ad-soyad, e-posta, şirket ve onay notu bilgileriniz yalnızca SHA-256 anlaşma mührünü oluşturmak ve taraflara sözleşme belgesi sunmak amacıyla işlenir.')}</div>
               <div style="display:flex;gap:0.65rem;justify-content:flex-end;margin-top:1rem">
                 <button type="button" class="btn" id="close-seal-modal-btn">${escapeHtml(t('buyerCancel'))}</button>
-                <button type="submit" class="btn btn-gold">${escapeHtml(t('buyerConfirmSeal'))}</button>
+                <button type="submit" class="btn-iris">${escapeHtml(t('buyerConfirmSeal'))}</button>
               </div>
             </form>
           </div>
@@ -1269,12 +1375,12 @@ function renderBusiness() {
           <div class="field"><label>${escapeHtml(t('simViralRate'))}: <strong class="mono">%${viralRate}</strong></label><input type="range" min="1" max="15" value="${viralRate}" data-sim="viralRate" /></div>
           <div class="field"><label>${escapeHtml(t('simProPrice'))}: <strong class="mono">${escapeHtml(formatMoney(proPriceTry, 'TRY'))}</strong></label><input type="range" min="490" max="2990" step="100" value="${proPriceTry}" data-sim="proPriceTry" /></div>
           <h3 style="margin:1.25rem 0 0.6rem;font-size:0.98rem">12 Aylık MRR Projeksiyonu</h3>
-          <svg viewBox="0 0 600 180" style="width:100%;height:auto;background:#f5f5f5;border:1px solid #e5e7eb;border-radius:8px;padding:8px">
+          <svg viewBox="0 0 600 180" role="img" aria-label="12 aylık SaaS gelir projeksiyonu çubuk grafiği" style="width:100%;height:auto;background:#000000;border:1px solid rgba(255,255,255,0.14);border-radius:18px;padding:8px">
             ${months.map((pt, i) => {
               const barW = 34; const gap = 14; const x = 18 + i * (barW + gap);
               const h = Math.max(8, Math.round((pt.mrr / maxMrr) * 135));
-              const fill = i === months.length - 1 ? '#e42b0c' : '#1f1f1f';
-              return `<rect x="${x}" y="${152 - h}" width="${barW}" height="${h}" rx="4" fill="${fill}" opacity="${i === months.length - 1 ? 1 : 0.35 + (i / 18)}" /><text x="${x + barW / 2}" y="170" text-anchor="middle" fill="#4a5565" font-size="10">A${pt.m}</text>`;
+              const fill = i === months.length - 1 ? '#ffb829' : '#8052ff';
+              return `<rect x="${x}" y="${152 - h}" width="${barW}" height="${h}" rx="6" fill="${fill}" opacity="${i === months.length - 1 ? 1 : 0.35 + (i / 18)}" /><text x="${x + barW / 2}" y="170" text-anchor="middle" fill="#9a9a9a" font-size="10">A${pt.m}</text>`;
             }).join('')}
           </svg>
         </div>
@@ -1290,24 +1396,34 @@ function renderUpgradeModal() {
   if (!m) return '';
   const safeCheckout = safeHttpsHref(m.checkoutUrl);
   const safeWa = safeHttpsHref(m.whatsapp);
+  const planLabel = m.plan === 'agency' ? 'Ajans Planı' : 'Pro Plan';
+  const priceText = `${formatMoney(m.amountTry, 'TRY')} / ay`;
   return `
-    <div class="modal-backdrop">
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Abonelik Yükseltme">
       <div class="modal-card">
-        <h2 style="margin:0 0 0.35rem">${m.plan === 'agency' ? 'Ajans Planına Yükselt' : 'Pro Plana Yükselt'}</h2>
+        <span class="eyebrow" style="margin-bottom:8px">6502 TKHK UYUMLU ABONELİK ONAYI</span>
+        <h2 style="margin:0 0 0.35rem;font-weight:400">${m.plan === 'agency' ? 'Ajans Planına Yükselt' : 'Pro Plana Yükselt'}</h2>
         ${m.reasonMessage ? `<div class="badge badge-amber" style="margin-bottom:0.75rem;white-space:normal">${escapeHtml(m.reasonMessage)}</div>` : ''}
-        <div class="mono" style="font-size:1.65rem;font-weight:800;color:var(--gold-bright);margin-bottom:0.85rem">${escapeHtml(formatMoney(m.amountTry, 'TRY'))} <span style="font-size:0.85rem;color:var(--text-muted)">/ ay</span></div>
+        <div class="mono" style="font-size:1.65rem;font-weight:400;color:var(--gold-bright);margin-bottom:0.85rem">${escapeHtml(formatMoney(m.amountTry, 'TRY'))} <span style="font-size:0.85rem;color:var(--text-muted)">/ ay (KDV Dahil)</span></div>
+
+        ${renderTurkishRenewalTerms(planLabel, priceText)}
+
+        <label class="checkbox-row" style="margin:16px 0">
+          <input type="checkbox" id="upgrade-terms-check" ${state.upgradeTermsAccepted ? 'checked' : ''} />
+          <span>Ön Bilgilendirme Formu, Mesafeli Satış Sözleşmesi ve aylık otomatik yenileme / tek tıkla iptal koşullarını okudum, onaylıyorum.</span>
+        </label>
+
         ${m.mode === 'external_checkout' && safeCheckout ? `
-          <p style="font-size:0.86rem;color:var(--text-muted)">Güvenli ödeme sayfasından aboneliğinizi tamamladığınızda hesabınız aktif edilir.</p>
-          <a href="${escapeHtml(safeCheckout)}" target="_blank" rel="noopener noreferrer" class="btn btn-gold" style="width:100%;margin-bottom:0.6rem">💳 Güvenli Ödeme Sayfasına Git →</a>
+          <a href="${state.upgradeTermsAccepted ? escapeHtml(safeCheckout) : '#'}" ${state.upgradeTermsAccepted ? 'target="_blank" rel="noopener noreferrer"' : 'aria-disabled="true"'} class="btn-iris" id="upgrade-checkout-link" style="width:100%;margin-bottom:0.6rem;${state.upgradeTermsAccepted ? '' : 'opacity:0.45;pointer-events:none'}">Güvenli Ödeme Sayfasına Git →</a>
         ` : `
           <div class="feed-item" style="margin-bottom:0.85rem">
-            <div style="font-weight:700;margin-bottom:0.3rem">Sipariş Referans Kodu: <span class="mono" style="color:var(--gold-bright)">${escapeHtml(m.orderRef)}</span></div>
+            <div style="font-weight:600;margin-bottom:0.3rem">Sipariş Referans Kodu: <span class="mono" style="color:var(--gold-bright)">${escapeHtml(m.orderRef)}</span></div>
             <div style="font-size:0.82rem;color:var(--text-muted)">
               ${m.iban ? `IBAN: <strong class="mono">${escapeHtml(m.iban)}</strong><br/>` : 'Ödeme linki veya IBAN henüz yönetici tarafından tanımlanmamış.<br/>'}
               Açıklama kısmına <strong>${escapeHtml(m.orderRef)}</strong> yazıp dekontu iletin.
             </div>
           </div>
-          ${safeWa ? `<a href="${escapeHtml(safeWa)}" target="_blank" rel="noopener noreferrer" class="btn btn-emerald" style="width:100%;margin-bottom:0.6rem">WhatsApp ile Dekont Gönder</a>` : ''}
+          ${safeWa ? `<a href="${state.upgradeTermsAccepted ? escapeHtml(safeWa) : '#'}" ${state.upgradeTermsAccepted ? 'target="_blank" rel="noopener noreferrer"' : 'aria-disabled="true"'} class="btn btn-emerald" style="width:100%;margin-bottom:0.6rem;${state.upgradeTermsAccepted ? '' : 'opacity:0.45;pointer-events:none'}">WhatsApp ile Dekont Gönder</a>` : ''}
         `}
         <button type="button" class="btn" id="close-upgrade-modal-btn" style="width:100%">Kapat</button>
       </div>
@@ -1327,6 +1443,25 @@ function updateClientMeta() {
   } else if (state.view === 'business') {
     title = 'SaaS Gelir Modeli & Viral Büyüme Simülatörü | MIHENK';
     desc = '12 aylık MRR/ARR projeksiyonu ve viral K-faktör simülatörü.';
+  } else if (state.view === 'privacy') {
+    title = 'Gizlilik Politikası ve KVKK Aydınlatma Metni | MIHENK';
+    desc = '6698 sayılı KVKK kapsamında kişisel veri işleme amaçları ve yerel font gizliliği.';
+  } else if (state.view === 'terms') {
+    title = 'Kullanım Şartları ve Abonelik Koşulları | MIHENK';
+    desc = '6502 sayılı TKHK ve 5846 sayılı FSEK uyumlu kullanım şartları ve abonelik yenileme koşulları.';
+  } else if (state.view === 'faq') {
+    title = 'Sık Sorulan Sorular (SSS) | MIHENK';
+    desc = 'MIHENK hakkında sık sorulan sorular.';
+  } else if (state.view === 'contact') {
+    title = 'İletişim, Demo Talebi ve E-posta Bülteni | MIHENK';
+    desc = 'MIHENK ekibiyle iletişime geçin veya tek tıkla çıkılabilir bültene abone olun.';
+  } else if (state.view === 'report') {
+    title = 'Telif Hakkı (5846 FSEK) ve İçerik Bildirim Merkezi | MIHENK';
+    desc = 'Telifli görsel veya kullanıcı içeriği bildirin.';
+  } else if (state.view === 'unsubscribe') {
+    title = 'E-posta Aboneliğinden Çıkış | MIHENK';
+  } else if (state.view === 'not_found') {
+    title = '404 — Sayfa Bulunamadı | MIHENK';
   } else if (state.view === 'register') {
     title = 'Ücretsiz Hesap Oluştur | MIHENK';
     desc = 'İlk 3 canlı teklif odanızı ücretsiz kurun.';
@@ -1362,9 +1497,19 @@ function render() {
   else if (state.view === 'buyer') bodyHtml = renderBuyerRoom();
   else if (state.view === 'verify') bodyHtml = renderVerify();
   else if (state.view === 'business') bodyHtml = renderBusiness();
+  else if (state.view === 'privacy') bodyHtml = renderPrivacyView();
+  else if (state.view === 'terms') bodyHtml = renderTermsView(state.publicPricing?.settings);
+  else if (state.view === 'faq') bodyHtml = renderFaqView();
+  else if (state.view === 'contact') bodyHtml = renderContactView(state.contactState);
+  else if (state.view === 'report') bodyHtml = renderReportView(state.reportState);
+  else if (state.view === 'unsubscribe') bodyHtml = renderUnsubscribeView(state.unsubState);
+  else bodyHtml = renderNotFoundView();
 
-  root.innerHTML = `${renderTopbar()}${bodyHtml}${renderUpgradeModal()}${state.toast ? `<div class="toast">${escapeHtml(state.toast)}</div>` : ''}`;
+  root.innerHTML = `${renderTopbar()}${bodyHtml}${renderGlobalFooter()}${renderUpgradeModal()}${renderCookieConsentUi(state.cookie)}${state.toast ? `<div class="toast">${escapeHtml(state.toast)}</div>` : ''}`;
   attachHandlers();
+  if (state.view === 'landing') {
+    initConstellationCanvas();
+  }
 }
 
 function attachHandlers() {
@@ -1580,6 +1725,107 @@ function attachHandlers() {
   });
   document.querySelectorAll('[data-sim]').forEach((el) => {
     el.addEventListener('input', () => { state.sim[el.getAttribute('data-sim')] = Number(el.value); render(); });
+  });
+
+  // Upgrade Turkish Law Renewal Checkbox
+  document.getElementById('upgrade-terms-check')?.addEventListener('change', (e) => {
+    state.upgradeTermsAccepted = Boolean(e.target.checked);
+    render();
+  });
+
+  // Cookie Consent Banner & Modal Handlers
+  function saveCookieChoice(analytics) {
+    state.cookie = { decided: true, modalOpen: false, analytics: Boolean(analytics) };
+    try {
+      localStorage.setItem('mihenk_cookie_consent_v1', JSON.stringify({ necessary: true, analytics: Boolean(analytics), savedAt: new Date().toISOString() }));
+    } catch { /* ignore */ }
+    if (typeof window.__mihenkApplyCookieConsent === 'function') {
+      window.__mihenkApplyCookieConsent({ analytics: Boolean(analytics) });
+    }
+    showToast(analytics ? 'Çerez tercihleri kaydedildi (Analitik aktif).' : 'Yalnızca zorunlu çerezler aktif.');
+    render();
+  }
+  document.getElementById('cookie-accept-all-btn')?.addEventListener('click', () => saveCookieChoice(true));
+  document.getElementById('cookie-reject-btn')?.addEventListener('click', () => saveCookieChoice(false));
+  document.getElementById('cookie-settings-btn')?.addEventListener('click', () => { state.cookie.modalOpen = true; render(); });
+  document.getElementById('open-cookie-prefs-btn')?.addEventListener('click', () => { state.cookie.modalOpen = true; render(); });
+  document.getElementById('cookie-modal-close-btn')?.addEventListener('click', () => { state.cookie.modalOpen = false; render(); });
+  document.getElementById('cookie-modal-save-btn')?.addEventListener('click', () => {
+    const checked = Boolean(document.getElementById('cookie-analytics-toggle')?.checked);
+    saveCookieChoice(checked);
+  });
+
+  // Contact Form (#13, #5)
+  document.getElementById('contact-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const payload = {
+      name: fd.get('name'),
+      email: fd.get('email'),
+      company: fd.get('company'),
+      topic: fd.get('topic'),
+      message: fd.get('message'),
+      kvkkAccepted: fd.get('kvkkAccepted') === 'on'
+    };
+    try {
+      const resp = await apiFetch('/api/contact', { method: 'POST', body: JSON.stringify(payload) });
+      state.contactState.contactResult = resp;
+      showToast('Mesajınız başarıyla kaydedildi.');
+      render();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  // Newsletter Form (#2, #5, #13)
+  document.getElementById('newsletter-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const payload = {
+      name: fd.get('name'),
+      email: fd.get('email'),
+      kvkkAccepted: fd.get('kvkkAccepted') === 'on'
+    };
+    try {
+      const resp = await apiFetch('/api/newsletter/subscribe', { method: 'POST', body: JSON.stringify(payload) });
+      state.contactState.newsletterResult = resp;
+      showToast('Bülten aboneliğiniz aktif edildi.');
+      render();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  // Copyright & User Content Report Form (#3, #4, #5)
+  document.getElementById('report-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const resp = await apiFetch('/api/reports', { method: 'POST', body: JSON.stringify(payload) });
+      state.reportState.result = resp;
+      showToast(`Bildirim kaydedildi: ${resp.reportId}`);
+      render();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  // Admin Copyright / Content Takedown Actions (#3, #4)
+  document.querySelectorAll('[data-report-action]').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const reportId = el.getAttribute('data-report-id');
+      const action = el.getAttribute('data-report-action');
+      try {
+        await apiFetch(`/api/admin/reports/${encodeURIComponent(reportId)}/action`, {
+          method: 'POST',
+          body: JSON.stringify({ action })
+        });
+        showToast(action === 'takedown' ? 'İçerik kaldırıldı ve bildirim kapatıldı.' : 'Bildirim reddedildi.');
+        await loadAdmin();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
   });
 }
 
