@@ -545,7 +545,7 @@ function renderLanding() {
               </div>
               <div class="connector-row" style="border-color:rgba(228,43,12,0.75)">
                 <span class="mono" style="font-size:13px">04 · SHA-256 Mühür</span>
-                <span class="mono" style="font-size:12px;color:#e42b0c">LOCKED</span>
+                <span class="mono" style="font-size:12px;color:#ffffff;display:inline-flex;align-items:center;gap:6px"><span class="vermillion-node"></span>LOCKED</span>
               </div>
             </div>
 
