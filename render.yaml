@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: mihenk-deal-engine
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ENFORCE_HTTPS
+        value: "true"
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3737"
+      - key: ADMIN_EMAIL
+        value: tayfun@mihenklabs.io
+      - key: GA_MEASUREMENT_ID
+        value: G-4ZQX62G1ET
