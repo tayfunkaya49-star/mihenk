@@ -506,7 +506,7 @@ button, input, textarea, select {
 /* ============================================================
    FAQ ACCORDION
    ============================================================ */
-.faq-list {
+.legal-renewal-box a, .kvkk-notice a, .cookie-banner a { text-decoration: underline; text-underline-offset: 3px; } .faq-list {
   display: grid;
   gap: 14px;
   margin-top: 28px;
@@ -922,7 +922,7 @@ th {
   gap: 36px;
 }
 
-.footer-col h4 {
+.footer-col h3, .footer-col h4 {
   margin: 0 0 14px;
   font-size: 12px;
   font-weight: 600;
