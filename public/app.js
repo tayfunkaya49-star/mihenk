@@ -457,47 +457,45 @@ function renderTopbar() {
   const u = state.user;
   return `
     <header class="topbar no-print">
-      <div class="brand" data-nav="${u ? '/app' : '/'}">
-        <div class="brand-mark">M</div>
-        <div>
-          <div class="brand-title">MIHENK</div>
-          <div class="brand-sub">${escapeHtml(t('brandSub'))}</div>
+      <div class="topbar-inner">
+        <div class="brand" data-nav="${u ? '/app' : '/'}">
+          <div class="brand-wordmark">MIHENK<span class="brand-asterisk">*</span></div>
         </div>
-      </div>
 
-      ${isBuyer ? `
-        <div class="nav-pills">
-          <button class="btn btn-sm" data-nav="${u ? '/app' : '/'}">${escapeHtml(u ? t('buyerBackToDash') : t('navLanding'))}</button>
-        </div>
-      ` : `
-        <nav class="nav-pills">
-          <button class="nav-pill ${state.view === 'landing' ? 'active' : ''}" data-nav="/landing">${escapeHtml(t('navLanding'))}</button>
-          ${u ? `<button class="nav-pill ${state.view === 'dashboard' ? 'active' : ''}" data-nav="/app">${escapeHtml(t('navDashboard'))}</button>` : ''}
-          ${u ? `<button class="nav-pill ${state.view === 'forge' ? 'active' : ''}" data-nav="/forge">${escapeHtml(t('navForge'))}</button>` : ''}
-          <button class="nav-pill ${state.view === 'verify' ? 'active' : ''}" data-nav="/verify">${escapeHtml(t('navVerify'))}</button>
-          <button class="nav-pill ${state.view === 'business' ? 'active' : ''}" data-nav="/business">${escapeHtml(t('navBusiness'))}</button>
-          ${u?.role === 'owner' ? `<button class="nav-pill ${state.view === 'admin' ? 'active' : ''}" data-nav="/admin">${escapeHtml(t('navAdmin'))}</button>` : ''}
-        </nav>
-      `}
-
-      <div class="topbar-right">
-        ${!isBuyer && u ? `
-          <div class="sse-badge ${state.sseConnected ? '' : 'off'}">
-            <span class="dot-pulse"></span>
-            <span>${escapeHtml(state.sseConnected ? t('liveStreamOn') : t('liveStreamOff'))}</span>
+        ${isBuyer ? `
+          <div class="nav-pills">
+            <button class="btn btn-sm" data-nav="${u ? '/app' : '/'}">${escapeHtml(u ? t('buyerBackToDash') : t('navLanding'))}</button>
           </div>
-          <span class="badge ${u.plan === 'agency' ? 'badge-emerald' : u.plan === 'pro' ? 'badge-gold' : ''}">
-            ${escapeHtml(u.plan.toUpperCase())}
-          </span>
-          ${u.plan !== 'agency' ? `<button class="btn btn-gold btn-sm" id="top-upgrade-btn">${escapeHtml(t('upgradeBtn'))}</button>` : ''}
-          <button class="btn btn-sm" id="logout-btn">${escapeHtml(t('logoutBtn'))}</button>
-        ` : !isBuyer ? `
-          <button class="btn btn-sm" data-nav="/login">${escapeHtml(t('navLogin'))}</button>
-          <button class="btn btn-gold btn-sm" data-nav="/register">${escapeHtml(t('navRegister'))}</button>
-        ` : ''}
-        <div class="lang-switch">
-          <button class="lang-btn ${state.lang === 'tr' ? 'active' : ''}" data-lang="tr">TR</button>
-          <button class="lang-btn ${state.lang === 'en' ? 'active' : ''}" data-lang="en">EN</button>
+        ` : `
+          <nav class="nav-pills">
+            <button class="nav-pill ${state.view === 'landing' ? 'active' : ''}" data-nav="/landing">${escapeHtml(t('navLanding'))}</button>
+            ${u ? `<button class="nav-pill ${state.view === 'dashboard' ? 'active' : ''}" data-nav="/app">${escapeHtml(t('navDashboard'))}</button>` : ''}
+            ${u ? `<button class="nav-pill ${state.view === 'forge' ? 'active' : ''}" data-nav="/forge">${escapeHtml(t('navForge'))}</button>` : ''}
+            <button class="nav-pill ${state.view === 'verify' ? 'active' : ''}" data-nav="/verify">${escapeHtml(t('navVerify'))}</button>
+            <button class="nav-pill ${state.view === 'business' ? 'active' : ''}" data-nav="/business">${escapeHtml(t('navBusiness'))}</button>
+            ${u?.role === 'owner' ? `<button class="nav-pill ${state.view === 'admin' ? 'active' : ''}" data-nav="/admin">${escapeHtml(t('navAdmin'))}</button>` : ''}
+          </nav>
+        `}
+
+        <div class="topbar-right">
+          ${!isBuyer && u ? `
+            <div class="sse-badge ${state.sseConnected ? '' : 'off'}">
+              <span class="dot-pulse"></span>
+              <span>${escapeHtml(state.sseConnected ? t('liveStreamOn') : t('liveStreamOff'))}</span>
+            </div>
+            <span class="badge ${u.plan === 'agency' ? 'badge-emerald' : u.plan === 'pro' ? 'badge-gold' : ''}">
+              ${escapeHtml(u.plan.toUpperCase())}
+            </span>
+            ${u.plan !== 'agency' ? `<button class="btn-nav-sunset" id="top-upgrade-btn">${escapeHtml(t('upgradeBtn'))}</button>` : ''}
+            <button class="btn btn-sm" id="logout-btn">${escapeHtml(t('logoutBtn'))}</button>
+          ` : !isBuyer ? `
+            <button class="btn btn-sm" data-nav="/login">${escapeHtml(t('navLogin'))}</button>
+            <button class="btn-nav-sunset" data-nav="/register">${escapeHtml(t('navRegister'))}</button>
+          ` : ''}
+          <div class="lang-switch">
+            <button class="lang-btn ${state.lang === 'tr' ? 'active' : ''}" data-lang="tr">TR</button>
+            <button class="lang-btn ${state.lang === 'en' ? 'active' : ''}" data-lang="en">EN</button>
+          </div>
         </div>
       </div>
     </header>
@@ -507,75 +505,167 @@ function renderTopbar() {
 function renderLanding() {
   const s = state.publicPricing?.settings || { pro_price_try: 890, agency_price_try: 2990 };
   return `
-    <main class="container" style="max-width:1200px">
-      <section class="hero-landing">
-        <span class="badge badge-gold">B2B SATIŞ KAPATMA & KRİPTOGRAFİK ANLAŞMA PLATFORMU</span>
-        <h1>PDF Teklif Atıp Müşteriyi Kaybetmeyin. Canlı Anlaşma Odası Açın, Tereddüdü Yakalayın.</h1>
-        <p>
-          MIHENK; ajansların, yazılımcıların ve danışmanların müşterilerine gönderdiği statik teklif dosyalarını
-          <strong>etkileşimli fiyatlandırma odasına</strong> çevirir. Müşterinin nerede tereddüt ettiğini canlı görürsünüz,
-          kârınızı koruyan otonom kalkan devreye girer ve anlaşma <strong>SHA-256</strong> ile mühürlenir.
-        </p>
-        <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
-          <button class="btn btn-gold" data-nav="${state.user ? '/app' : '/register'}" style="padding:0.85rem 1.35rem;font-size:0.95rem">
-            ${state.user ? 'Komuta Merkezine Gir →' : 'Ücretsiz Hesap Oluştur (3 Teklif Bedava)'}
-          </button>
-          <button class="btn" data-nav="/deal/ai-ticaret-buyume-2026?demo=1" style="padding:0.85rem 1.25rem">
-            ⚡ Canlı Müşteri Odasını Deneyimle
-          </button>
-          ${!state.user ? `<button class="btn" data-nav="/login" style="padding:0.85rem 1.15rem">Yönetici / Satıcı Girişi</button>` : ''}
+    <main class="container">
+      <section class="hero-split-card">
+        <div>
+          <span class="eyebrow">B2B CANLI TEKLİF & ANLAŞMA KOMUTA MASASI</span>
+          <h1 class="hero-display">Teklif gönderme. Anlaşmayı mühürle.</h1>
+          <p class="hero-subtext">
+            Statik PDF dosyalarında müşteri kaybetmeyi bitirin. MIHENK, kapsam ve ödeme planını canlı deneyimletir,
+            alıcı tereddütlerini X-Ray ile ölçer ve mutabakatı SHA-256 ile kilitler.
+          </p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+            <button class="btn btn-vermillion" data-nav="${state.user ? '/app' : '/register'}">
+              ${state.user ? 'Komuta Merkezini Aç' : 'Ücretsiz Başla'} →
+            </button>
+            <button class="btn btn-carbon" data-nav="/deal/ai-ticaret-buyume-2026?demo=1">
+              Canlı Demo Odası
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-visual-tile">
+          <div class="hero-visual-grid">
+            <div class="command-tile-dark">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span class="mono" style="font-size:12px;letter-spacing:0.3px;color:#99a1af">MIHENK* DEAL ENGINE</span>
+                <span class="mono" style="font-size:12px;color:#ffffff">LIVE</span>
+              </div>
+              <div class="connector-row">
+                <span>01 · Kapsam & Hız Fiziği</span>
+                <span class="vermillion-node"></span>
+              </div>
+              <div class="connector-row">
+                <span>02 · X-Ray Tereddüt Radarı</span>
+                <span class="vermillion-node"></span>
+              </div>
+              <div class="connector-row">
+                <span>03 · Gizli Taban Marj Kalkanı</span>
+                <span class="vermillion-node"></span>
+              </div>
+              <div class="connector-row" style="border-color:rgba(228,43,12,0.75)">
+                <span class="mono" style="font-size:13px">04 · SHA-256 Mühür</span>
+                <span class="mono" style="font-size:12px;color:#e42b0c">LOCKED</span>
+              </div>
+            </div>
+
+            <div class="partner-mosaic">
+              <div class="partner-cell"><span style="color:#4a5565">01</span><strong>Yazılım</strong></div>
+              <div class="partner-cell"><span style="color:#4a5565">02</span><strong>Ajanslar</strong></div>
+              <div class="partner-cell"><span style="color:#4a5565">03</span><strong>Freelance</strong></div>
+              <div class="partner-cell"><span style="color:#4a5565">04</span><strong>Danışman</strong></div>
+              <div class="partner-cell"><span style="color:#4a5565">05</span><strong>B2B SaaS</strong></div>
+              <div class="partner-cell"><span style="color:#e42b0c">*</span><strong>Kurumsal</strong></div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <h2 class="section-title" style="margin-bottom:0.85rem">Kimler Kullanır & Neden Para Öder?</h2>
-      <div class="grid-4" style="margin-bottom:1.6rem">
-        <div class="card"><strong style="color:var(--gold-bright)">1. Yazılım & AI Ajansları</strong><p style="font-size:0.84rem;color:var(--text-muted);margin:0.45rem 0 0">₺50.000+ proje tekliflerinde müşteri kapsamı kendi seçsin; satıcı taban kârının altına hiç düşmeden hızlı onay alsın.</p></div>
-        <div class="card"><strong style="color:var(--gold-bright)">2. Freelancer & Tasarımcılar</strong><p style="font-size:0.84rem;color:var(--text-muted);margin:0.45rem 0 0">Word/PDF atıp "döneceğiz" cevabını beklemek yerine müşterinin ödeme planında mı kapsamda mı takıldığını canlı görün.</p></div>
-        <div class="card"><strong style="color:var(--gold-bright)">3. B2B Danışmanlar</strong><p style="font-size:0.84rem;color:var(--text-muted);margin:0.45rem 0 0">Anlaşılan kapsamı SHA-256 ile mühürleyip "sonradan kapsam kayması (scope creep)" tartışmalarını tamamen bitirin.</p></div>
-        <div class="card"><strong style="color:var(--emerald)">4. Platform Sahibi (Siz!)</strong><p style="font-size:0.84rem;color:var(--text-muted);margin:0.45rem 0 0">Her kullanıcı müşterisine Mihenk linki gönderdikçe alttaki rozetle yeni B2B kullanıcılar gelir; Pro & Ajans abonelikleri birikir.</p></div>
-      </div>
-
-      <h2 class="section-title" style="margin-bottom:0.85rem">Abonelik Planları (Gelir Modeliniz)</h2>
-      <div class="grid-3">
-        <div class="pricing-card">
+      <section class="trust-band">
+        <div class="stat-row-3">
           <div>
-            <span class="badge">BAŞLANGIÇ (VİRAL MOTOR)</span>
-            <div class="mono" style="font-size:2rem;font-weight:800;margin:0.65rem 0">₺0 <span style="font-size:0.85rem;color:var(--text-muted)">/ ay</span></div>
-            <ul style="padding-left:1.1rem;font-size:0.86rem;color:var(--text-muted)">
-              <li>Ayda 3 aktif Canlı Teklif Odası</li>
-              <li>SHA-256 Kriptografik Mühürleme</li>
-              <li>Otomatik viral "MIHENK ile mühürlendi" rozeti</li>
-            </ul>
+            <div class="stat-number mono">100/100</div>
+            <div class="stat-label">Mobil PageSpeed Performans, Erişilebilirlik, En İyi Uygulama ve SEO skoru</div>
           </div>
-          <button class="btn" data-nav="${state.user ? '/app' : '/register'}" style="width:100%;margin-top:1rem">Ücretsiz Başla</button>
-        </div>
-
-        <div class="pricing-card featured">
           <div>
-            <span class="badge badge-gold">EN POPÜLER — PRO</span>
-            <div class="mono" style="font-size:2rem;font-weight:800;margin:0.65rem 0;color:var(--gold-bright)">${escapeHtml(formatMoney(s.pro_price_try, 'TRY'))} <span style="font-size:0.85rem;color:var(--text-muted)">/ ay</span></div>
-            <ul style="padding-left:1.1rem;font-size:0.86rem;color:var(--text)">
-              <li><strong>Sınırsız</strong> Canlı Teklif Odası</li>
-              <li><strong>Otonom Gizli Kalkan</strong> (Exit-intent & tereddüt kurtarıcı)</li>
-              <li>Tam X-Ray Tereddüt Radarı & canlı itiraz teşhisi</li>
-            </ul>
+            <div class="stat-number mono">SHA-256</div>
+            <div class="stat-label">Her onaylanan kapsam ve ödeme takvimi için değiştirilemez kriptografik mühür</div>
           </div>
-          <button class="btn btn-gold" data-choose-plan="pro" style="width:100%;margin-top:1rem">Pro Plana Geç</button>
-        </div>
-
-        <div class="pricing-card">
           <div>
-            <span class="badge badge-emerald">AJANS & KURUMSAL</span>
-            <div class="mono" style="font-size:2rem;font-weight:800;margin:0.65rem 0;color:var(--emerald)">${escapeHtml(formatMoney(s.agency_price_try, 'TRY'))} <span style="font-size:0.85rem;color:var(--text-muted)">/ ay</span></div>
-            <ul style="padding-left:1.1rem;font-size:0.86rem;color:var(--text-muted)">
-              <li>Pro plandaki her şey + çoklu ekip</li>
-              <li>Ödeme talimatı & tahsilat yönlendirme</li>
-              <li>Öncelikli kurulum ve API desteği</li>
-            </ul>
+            <div class="stat-number mono">&lt;60sn</div>
+            <div class="stat-label">Sektör şablonlarıyla marj korumalı canlı anlaşma odası kurulum süresi</div>
           </div>
-          <button class="btn btn-emerald" data-choose-plan="agency" style="width:100%;margin-top:1rem">Ajans Planına Geç</button>
         </div>
-      </div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-display-header">
+          <span class="eyebrow">OPERASYONEL YETENEKLER</span>
+          <h2>Her teklif bir kontrol masasıdır</h2>
+          <p>Renk gürültüsü yok, karmaşık PDF eki yok. Yalnızca karar verdiren net finansal fizik.</p>
+        </div>
+        <div class="grid-3">
+          <article class="feature-card">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a5565" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+            <h3>Etkileşimli Kapsam Fiziği</h3>
+            <p>Müşteriniz opsiyonel modülleri, teslim hızını ve taksit planını canlı seçerken gizli taban kâr marjınız sunucuda korunur.</p>
+            <a href="/deal/ai-ticaret-buyume-2026?demo=1" data-nav="/deal/ai-ticaret-buyume-2026?demo=1" style="font-size:14px;font-weight:500;margin-top:auto">Canlı odayı incele →</a>
+          </article>
+          <article class="feature-card">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a5565" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="21" y1="12" x2="18" y2="12"/></svg>
+            <h3>X-Ray Tereddüt Radarı</h3>
+            <p>Alıcının hangi bölümde duraksadığını ve çıkış niyetini canlı görün; otonom kalkan kârınızı delmeden hızlı karar teklifi açsın.</p>
+            <a href="/business" data-nav="/business" style="font-size:14px;font-weight:500;margin-top:auto">Gelir etkisini simüle et →</a>
+          </article>
+          <article class="feature-card">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a5565" stroke-width="1.5"><path d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z"/><polyline points="9 12 11 14 15 10"/></svg>
+            <h3>SHA-256 Kapsam Mührü</h3>
+            <p>Onaylanan her modül ve vade kanonik JSON ile mühürlenir. Kapsam kayması tartışmaları biter, resmi PDF çıktısı anında hazırdır.</p>
+            <a href="/verify" data-nav="/verify" style="font-size:14px;font-weight:500;margin-top:auto">Mühür doğrulayıcıya git →</a>
+          </article>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-display-header">
+          <span class="eyebrow">ABONELİK PLANLARI</span>
+          <h2>Şeffaf, ölçeklenebilir SaaS fiyatlandırması</h2>
+          <p>Ücretsiz başlayın, ilk anlaşmanızı kapattığınızda Pro veya Ajans katmanına geçin.</p>
+        </div>
+        <div class="grid-3">
+          <div class="pricing-card">
+            <div>
+              <span class="eyebrow">BAŞLANGIÇ</span>
+              <div class="mono" style="font-size:40px;font-weight:300;letter-spacing:-1.2px;margin:16px 0;color:#101828">₺0 <span style="font-size:14px;color:#4a5565">/ ay</span></div>
+              <ul style="padding-left:18px;font-size:16px;color:#4a5565;line-height:1.6">
+                <li>Ayda 3 aktif Canlı Teklif Odası</li>
+                <li>SHA-256 Kriptografik Mühürleme</li>
+                <li>Resmi PDF sözleşme çıktısı</li>
+              </ul>
+            </div>
+            <button class="btn" data-nav="${state.user ? '/app' : '/register'}" style="width:100%;margin-top:24px">Ücretsiz Başla</button>
+          </div>
+
+          <div class="pricing-card featured">
+            <div>
+              <span class="badge badge-gold">EN POPÜLER · PRO</span>
+              <div class="mono" style="font-size:40px;font-weight:300;letter-spacing:-1.2px;margin:16px 0;color:#101828">${escapeHtml(formatMoney(s.pro_price_try, 'TRY'))} <span style="font-size:14px;color:#4a5565">/ ay</span></div>
+              <ul style="padding-left:18px;font-size:16px;color:#101828;line-height:1.6">
+                <li>Sınırsız Canlı Teklif Odası</li>
+                <li>Otonom Gizli Kalkan (Exit-Intent)</li>
+                <li>Tam X-Ray Tereddüt Radarı</li>
+              </ul>
+            </div>
+            <button class="btn btn-vermillion" data-choose-plan="pro" style="width:100%;margin-top:24px">Pro Plana Geç →</button>
+          </div>
+
+          <div class="pricing-card">
+            <div>
+              <span class="eyebrow">AJANS & KURUMSAL</span>
+              <div class="mono" style="font-size:40px;font-weight:300;letter-spacing:-1.2px;margin:16px 0;color:#101828">${escapeHtml(formatMoney(s.agency_price_try, 'TRY'))} <span style="font-size:14px;color:#4a5565">/ ay</span></div>
+              <ul style="padding-left:18px;font-size:16px;color:#4a5565;line-height:1.6">
+                <li>Pro plandaki her şey + çoklu ekip</li>
+                <li>Ödeme linki & tahsilat yönlendirme</li>
+                <li>Öncelikli kurulum ve webhook API</li>
+              </ul>
+            </div>
+            <button class="btn btn-carbon" data-choose-plan="agency" style="width:100%;margin-top:24px">Ajans Planına Geç</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="site-footer no-print">
+        <div>
+          <strong style="font-size:18px;letter-spacing:-0.025em">MIHENK<span style="color:#e42b0c">*</span></strong>
+          <div style="color:#99a1af;margin-top:4px">Canlı Teklif, Tereddüt Radarı & SHA-256 Kapsam Mührü</div>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <a href="/verify" data-nav="/verify" style="color:#ffffff">Mühür Doğrula</a>
+          <a href="/business" data-nav="/business" style="color:#ffffff">Gelir Simülatörü</a>
+          <a href="/sitemap.xml" target="_blank" rel="noopener" style="color:#99a1af">Sitemap</a>
+          <a href="/robots.txt" target="_blank" rel="noopener" style="color:#99a1af">Robots.txt</a>
+        </div>
+      </footer>
     </main>
   `;
 }
@@ -774,11 +864,11 @@ function renderAdmin() {
 function renderProbRing(pct, status) {
   const r = 25; const c = 2 * Math.PI * r;
   const offset = c - (Math.max(0, Math.min(100, pct)) / 100) * c;
-  const color = status === 'sealed' ? '#2fd39a' : pct >= 70 ? '#2fd39a' : pct >= 45 ? '#e3b866' : '#f45b69';
+  const color = status === 'sealed' ? '#000000' : pct >= 70 ? '#101828' : '#e42b0c';
   return `
     <div class="prob-ring">
       <svg width="64" height="64" viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r="${r}" stroke="rgba(255,255,255,0.08)" stroke-width="5" fill="none" />
+        <circle cx="32" cy="32" r="${r}" stroke="#e5e7eb" stroke-width="5" fill="none" />
         <circle cx="32" cy="32" r="${r}" stroke="${color}" stroke-width="5" fill="none" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 32 32)" />
       </svg>
       <span class="mono" style="color:${color}">${pct}%</span>
@@ -1179,11 +1269,12 @@ function renderBusiness() {
           <div class="field"><label>${escapeHtml(t('simViralRate'))}: <strong class="mono">%${viralRate}</strong></label><input type="range" min="1" max="15" value="${viralRate}" data-sim="viralRate" /></div>
           <div class="field"><label>${escapeHtml(t('simProPrice'))}: <strong class="mono">${escapeHtml(formatMoney(proPriceTry, 'TRY'))}</strong></label><input type="range" min="490" max="2990" step="100" value="${proPriceTry}" data-sim="proPriceTry" /></div>
           <h3 style="margin:1.25rem 0 0.6rem;font-size:0.98rem">12 Aylık MRR Projeksiyonu</h3>
-          <svg viewBox="0 0 600 180" style="width:100%;height:auto;background:var(--bg-elev);border-radius:var(--radius-sm);padding:8px">
+          <svg viewBox="0 0 600 180" style="width:100%;height:auto;background:#f5f5f5;border:1px solid #e5e7eb;border-radius:8px;padding:8px">
             ${months.map((pt, i) => {
               const barW = 34; const gap = 14; const x = 18 + i * (barW + gap);
               const h = Math.max(8, Math.round((pt.mrr / maxMrr) * 135));
-              return `<rect x="${x}" y="${152 - h}" width="${barW}" height="${h}" rx="5" fill="#e3b866" opacity="${0.45 + (i / 18)}" /><text x="${x + barW / 2}" y="170" text-anchor="middle" fill="#9aa4b4" font-size="10">A${pt.m}</text>`;
+              const fill = i === months.length - 1 ? '#e42b0c' : '#1f1f1f';
+              return `<rect x="${x}" y="${152 - h}" width="${barW}" height="${h}" rx="4" fill="${fill}" opacity="${i === months.length - 1 ? 1 : 0.35 + (i / 18)}" /><text x="${x + barW / 2}" y="170" text-anchor="middle" fill="#4a5565" font-size="10">A${pt.m}</text>`;
             }).join('')}
           </svg>
         </div>
