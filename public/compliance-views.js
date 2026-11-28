@@ -92,7 +92,7 @@ export function renderGlobalFooter() {
         </div>
 
         <div class="footer-col">
-          <h4>Platform</h4>
+          <h3>Platform</h3>
           <div class="footer-links">
             <button class="footer-link" data-nav="/">Ana Sayfa</button>
             <button class="footer-link" data-nav="/deal/ai-ticaret-buyume-2026?demo=1">Canlı Demo Odası</button>
@@ -103,7 +103,7 @@ export function renderGlobalFooter() {
         </div>
 
         <div class="footer-col">
-          <h4>Yasal &amp; Gizlilik</h4>
+          <h3>Yasal &amp; Gizlilik</h3>
           <div class="footer-links">
             <button class="footer-link" data-nav="/privacy">Gizlilik Politikası &amp; KVKK</button>
             <button class="footer-link" data-nav="/terms">Kullanım Şartları &amp; Yenileme</button>
@@ -113,7 +113,7 @@ export function renderGlobalFooter() {
         </div>
 
         <div class="footer-col">
-          <h4>İletişim &amp; Dizin</h4>
+          <h3>İletişim &amp; Dizin</h3>
           <div class="footer-links">
             <button class="footer-link" data-nav="/contact">İletişim &amp; Bülten</button>
             <a class="footer-link" href="/sitemap.xml" target="_blank" rel="noopener">sitemap.xml</a>
