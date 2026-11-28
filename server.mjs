@@ -1742,40 +1742,7 @@ export function createMihenkServer(options = {}) {
       }
 
       // SEO: robots.txt, sitemap.xml, llms.txt, favicon, og-image
-      if (method === 'GET' && pathname === '/llms.txt') {
-        const origin = getPublicOrigin(req);
-        const txt = [
-          '# MIHENK — Canlı Teklif Odası, Tereddüt Radarı ve SHA-256 Anlaşma Motoru',
-          '',
-          '> B2B hizmet sağlayıcıları, ajanslar ve danışmanlar için statik PDF teklifleri canlı anlaşma odalarına dönüştüren, alıcı tereddütlerini ölçen ve mutabakatı SHA-256 ile mühürleyen web platformu.',
-          '',
-          '## Temel Sayfalar',
-          `- Ana Sayfa: ${origin}/`,
-          `- Canlı Demo Odası: ${origin}/deal/ai-ticaret-buyume-2026?demo=1`,
-          `- SHA-256 Mühür Doğrulama Laboratuvarı: ${origin}/verify`,
-          `- SaaS Gelir & Büyüme Simülatörü: ${origin}/business`,
-          `- Sık Sorulan Sorular (SSS): ${origin}/faq`,
-          `- İletişim & Bülten: ${origin}/contact`,
-          '',
-          '## Yasal, Gizlilik ve Telif Hakları',
-          `- Gizlilik Politikası ve KVKK Aydınlatma Metni: ${origin}/privacy`,
-          `- Kullanım Şartları, Mesafeli Satış ve Abonelik Koşulları: ${origin}/terms`,
-          `- Telif Hakkı (5846 FSEK) ve İçerik Bildirim Merkezi: ${origin}/report`,
-          '',
-          '## Teknik & Gizlilik Özellikleri',
-          '- Yurt dışı font sunucusu kullanılmaz; sıfır IP sızıntısı ile yerel yazı tipi sunulur.',
-          '- Analitik çerezler yalnızca kullanıcı açık onayı ile etkinleştirilir.',
-          '- Tüm fiyatlar ve yenileme koşulları 6502 sayılı TKHK uyarınca KDV dahil şeffaf biçimde sunulur.',
-          `- Site Haritası: ${origin}/sitemap.xml`,
-          ''
-        ].join('\n');
-        sendCompressed(req, res, 200, 'text/plain; charset=utf-8', txt, {
-          ...getSecurityHeaders(req, config),
-          ...corsHeaders,
-          'Cache-Control': 'public, max-age=3600'
-        });
-        return;
-      }
+      if (method === 'GET' && pathname === '/llms.txt') { const origin = getPublicOrigin(req); const txt = ['# MIHENK', '', '> B2B hizmet sağlayıcıları, ajanslar ve danışmanlar için statik PDF teklifleri canlı anlaşma odalarına dönüştüren, alıcı tereddütlerini X-Ray ile ölçen ve mutabakatı SHA-256 ile mühürleyen web platformu.', '', '## Temel Sayfalar', '- [Ana Sayfa](' + origin + '/): Canlı teklif odası, X-Ray tereddüt radarı ve SHA-256 anlaşma motoru.', '- [Canlı Demo Odası](' + origin + '/deal/ai-ticaret-buyume-2026?demo=1): Etkileşimli kapsam, teslimat hızı ve ödeme planı demosu.', '- [SHA-256 Mühür Doğrulama](' + origin + '/verify): Kriptografik anlaşma bütünlüğü doğrulama ve kurcalama testi.', '- [Gelir Simülatörü](' + origin + '/business): 12 aylık SaaS MRR/ARR ve viral K-faktör projeksiyonu.', '- [Sık Sorulan Sorular](' + origin + '/faq): Platform, KVKK, yenileme şartları ve telif koruma yanıtları.', '- [İletişim ve Bülten](' + origin + '/contact): Demo talebi, destek ve 6563 ETK uyumlu bülten aboneliği.', '', '## Yasal ve Uyumluluk', '- [Gizlilik Politikası ve KVKK](' + origin + '/privacy): 6698 sayılı KVKK aydınlatma metni ve sıfır yurt dışı font IP aktarımı.', '- [Kullanım Şartları](' + origin + '/terms): 6502 sayılı TKHK abonelik yenileme koşulları ve 5846 sayılı FSEK telif politikası.', '- [Telif ve İçerik Bildirim Merkezi](' + origin + '/report): 5846 sayılı FSEK kapsamında telif veya kullanıcı içeriği bildirimi.', '', '## Optional', '- [Site Haritası](' + origin + '/sitemap.xml): XML site haritası.', '- [Robots](' + origin + '/robots.txt): Tarama kuralları.', ''].join(String.fromCharCode(10)); sendCompressed(req, res, 200, 'text/markdown; charset=utf-8', txt, { ...getSecurityHeaders(req, config), ...corsHeaders, 'Cache-Control': 'public, max-age=3600' }); return; }
 
       if (method === 'GET' && pathname === '/robots.txt') {
         const origin = getPublicOrigin(req);
