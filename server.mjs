@@ -1665,7 +1665,7 @@ export function createMihenkServer(options = {}) {
           subscriberId: sub.id,
           email: sub.email,
           unsubscribeUrl,
-          senderAddress: 'Tayfun Kaya — Mihenk Digital Labs, Levent Mah. Büyükdere Cad. No:185, Şişli / İstanbul, Türkiye · tayfun@mihenklabs.io'
+          senderAddress: 'Tayfun Kaya · MIHENK · tayfun@mihenklabs.io'
         }, corsHeaders);
         return;
       }
@@ -1687,7 +1687,7 @@ export function createMihenkServer(options = {}) {
           email: unsub.email,
           status: unsub.status,
           unsubscribedAt: unsub.unsubscribed_at,
-          senderAddress: 'Tayfun Kaya — Mihenk Digital Labs, Levent Mah. Büyükdere Cad. No:185, Şişli / İstanbul, Türkiye'
+          senderAddress: 'Tayfun Kaya · MIHENK · tayfun@mihenklabs.io'
         }, corsHeaders);
         return;
       }
