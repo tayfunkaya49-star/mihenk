@@ -40,7 +40,16 @@ import {
   getSealById,
   getLatestSealForDeal,
   incrementSealVerification,
-  listAllSeals
+  listAllSeals,
+  createContactMessage,
+  listContactMessages,
+  subscribeNewsletter,
+  unsubscribeNewsletterByToken,
+  listNewsletterSubscribers,
+  createContentReport,
+  listContentReports,
+  resolveContentReport,
+  takedownDealContent
 } from './lib/db.mjs';
 import {
   slugify,
@@ -253,9 +262,41 @@ function getPublicOrigin(req) {
   return `${proto}://${host}`;
 }
 
+function isKnownSpaRoute(pathname) {
+  if ([
+    '/', '/landing', '/app', '/forge', '/verify', '/business',
+    '/login', '/register', '/forgot-password', '/reset-password',
+    '/admin', '/privacy', '/terms', '/faq', '/contact', '/report', '/unsubscribe'
+  ].includes(pathname)) return true;
+  if (/^\/deal\/[^/]+$/.test(pathname)) return true;
+  if (/^\/verify\/[^/]+$/.test(pathname)) return true;
+  if (/^\/unsubscribe\/[^/]+$/.test(pathname)) return true;
+  return false;
+}
+
+const FAQ_ITEMS_SCHEMA = [
+  {
+    q: 'MIHENK nedir ve statik PDF tekliflerden farkı nedir?',
+    a: 'MIHENK, B2B teklifleri etkileşimli canlı anlaşma odalarına dönüştüren, alıcı tereddütlerini X-Ray ile ölçen ve mutabakatı SHA-256 kriptografik mühürle kilitleyen web platformudur.'
+  },
+  {
+    q: 'Abonelik yenileme ve iptal şartları Türkiye yasalarına uygun mu?',
+    a: 'Evet. 6502 sayılı TKHK ve Mesafeli Sözleşmeler Yönetmeliği uyarınca tüm fiyatlar KDV dahil şeffaf biçimde sunulur; otomatik yenileme dönem bitiminden önce tek tıkla cezasız iptal edilebilir.'
+  },
+  {
+    q: 'Yazı tipleri veya takip kodları IP adresimi yurt dışına gönderir mi?',
+    a: 'Hayır. MIHENK harici font sunucusu (Google Fonts vb.) kullanmaz; tüm yazı tipleri yerel olarak sunulur. Analitik çerezler yalnızca açık çerez onayınız verildiğinde aktif olur.'
+  },
+  {
+    q: 'Telif hakkı ihlali içeren bir görsel veya içerik nasıl bildirilir?',
+    a: 'Her anlaşma odasındaki "İçeriği / Telif İhlalini Bildir" bağlantısından veya /report sayfasından 5846 sayılı FSEK kapsamında bildirim yapabilirsiniz. Bildirim anında yöneticiye iletilir ve içerik kaldırılır.'
+  }
+];
+
 function buildSeoMetadata(db, req, pathname, settings) {
   const origin = getPublicOrigin(req);
   const canonical = `${origin}${pathname === '/' ? '/' : pathname}`;
+  const known = isKnownSpaRoute(pathname);
   let title = 'MIHENK — Canlı Teklif Odası, Tereddüt Radarı & SHA-256 Anlaşma Motoru';
   let description = 'Statik PDF tekliflerle müşteri kaybetmeyi bitirin. Canlı kapsam, teslimat hızı, X-Ray tereddüt radarı ve SHA-256 kriptografik anlaşma mührü.';
   let robots = 'index, follow';
@@ -263,7 +304,11 @@ function buildSeoMetadata(db, req, pathname, settings) {
   const dealMatch = pathname.match(/^\/deal\/([^/]+)$/);
   const verifyMatch = pathname.match(/^\/verify(?:\/([^/]+))?$/);
 
-  if (dealMatch) {
+  if (!known) {
+    title = '404 — Sayfa Bulunamadı | MIHENK';
+    description = 'Aradığınız sayfa bulunamadı veya taşınmış olabilir. MIHENK ana sayfasına veya canlı demo odasına dönebilirsiniz.';
+    robots = 'noindex, nofollow';
+  } else if (dealMatch) {
     const deal = getDealBySlug(db, dealMatch[1]);
     if (deal) {
       title = `${deal.title} — ${deal.seller_company} | MIHENK Anlaşma Odası`;
@@ -280,6 +325,25 @@ function buildSeoMetadata(db, req, pathname, settings) {
   } else if (pathname === '/business') {
     title = 'SaaS Gelir Modeli & Viral Büyüme Simülatörü | MIHENK';
     description = 'MIHENK B2B SaaS abonelik gelirlerini, viral K-faktör büyümesini ve 12 aylık MRR/ARR projeksiyonunu canlı simüle edin.';
+  } else if (pathname === '/privacy') {
+    title = 'Gizlilik Politikası ve KVKK Aydınlatma Metni | MIHENK';
+    description = '6698 sayılı KVKK kapsamında kişisel veri işleme amaçları, yerel font gizliliği, çerez tercihleri ve veri sahibi hakları.';
+  } else if (pathname === '/terms') {
+    title = 'Kullanım Şartları, Mesafeli Satış ve Abonelik Koşulları | MIHENK';
+    description = '6502 sayılı TKHK ve 5846 sayılı FSEK uyumlu kullanım şartları, abonelik yenileme/iptal koşulları ve telif politikası.';
+  } else if (pathname === '/faq') {
+    title = 'Sık Sorulan Sorular (SSS) | MIHENK';
+    description = 'MIHENK canlı teklif odası, SHA-256 mühürleme, KVKK gizlilik, abonelik yenileme ve telif hakları hakkında sık sorulan sorular.';
+  } else if (pathname === '/contact') {
+    title = 'İletişim, Demo Talebi ve E-posta Bülteni | MIHENK';
+    description = 'MIHENK ekibiyle iletişime geçin, canlı demo talep edin veya tek tıkla çıkılabilir ürün bültenine abone olun.';
+  } else if (pathname === '/report') {
+    title = 'Telif Hakkı (5846 FSEK) ve Kullanıcı İçeriği Bildirim Merkezi | MIHENK';
+    description = 'Telif hakkı ihlali veya uygunsuz kullanıcı içeriği bildirin; anlık yönetici bildirimi ile hızlı kaldırma süreci başlatın.';
+  } else if (pathname === '/unsubscribe' || pathname.startsWith('/unsubscribe/')) {
+    title = 'E-posta Aboneliğinden Çıkış | MIHENK';
+    description = '6563 sayılı ETK uyumlu tek tıkla e-posta bülteni abonelik iptali.';
+    robots = 'noindex, nofollow';
   } else if (pathname === '/register') {
     title = 'Ücretsiz Hesap Oluştur — İlk 3 Canlı Teklif Bedava | MIHENK';
     description = '60 saniyede ilk etkileşimli teklif odanızı kurun, müşteri tereddütlerini görün ve anlaşmalarınızı SHA-256 ile mühürleyin.';
@@ -301,18 +365,24 @@ function buildSeoMetadata(db, req, pathname, settings) {
     robots = 'noindex, nofollow';
   }
 
+  const ogImage = `${origin}/assets/og-image.svg`;
   const headLines = [
     `<title>${escapeHtmlAttr(title)}</title>`,
     `<meta name="description" content="${escapeHtmlAttr(description)}" />`,
     `<meta name="robots" content="${robots}" />`,
     `<link rel="canonical" href="${escapeHtmlAttr(canonical)}" />`,
     `<meta property="og:type" content="website" />`,
+    `<meta property="og:site_name" content="MIHENK" />`,
+    `<meta property="og:locale" content="tr_TR" />`,
     `<meta property="og:title" content="${escapeHtmlAttr(title)}" />`,
     `<meta property="og:description" content="${escapeHtmlAttr(description)}" />`,
     `<meta property="og:url" content="${escapeHtmlAttr(canonical)}" />`,
+    `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`,
+    `<meta property="og:image:alt" content="MIHENK — Canlı Teklif Odası ve SHA-256 Anlaşma Motoru" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(title)}" />`,
-    `<meta name="twitter:description" content="${escapeHtmlAttr(description)}" />`
+    `<meta name="twitter:description" content="${escapeHtmlAttr(description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`
   ];
 
   if (settings.google_site_verification) {
@@ -323,7 +393,6 @@ function buildSeoMetadata(db, req, pathname, settings) {
   }
   if (settings.ga_measurement_id && /^G-[A-Z0-9]{6,20}$/.test(settings.ga_measurement_id)) {
     headLines.push(`<meta name="ga-measurement-id" content="${escapeHtmlAttr(settings.ga_measurement_id)}" />`);
-    headLines.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${escapeHtmlAttr(settings.ga_measurement_id)}"></script>`);
     headLines.push(`<script defer src="/assets/ga-init.js"></script>`);
   }
   if (pathname === '/' || pathname === '/landing') {
@@ -334,6 +403,7 @@ function buildSeoMetadata(db, req, pathname, settings) {
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',
       url: origin,
+      image: ogImage,
       description,
       offers: {
         '@type': 'Offer',
@@ -343,8 +413,20 @@ function buildSeoMetadata(db, req, pathname, settings) {
     };
     headLines.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
   }
+  if (pathname === '/' || pathname === '/landing' || pathname === '/faq') {
+    const faqLd = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQ_ITEMS_SCHEMA.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: { '@type': 'Answer', text: item.a }
+      }))
+    };
+    headLines.push(`<script type="application/ld+json">${JSON.stringify(faqLd).replace(/</g, '\\u003c')}</script>`);
+  }
 
-  return headLines.join('\n  ');
+  return { headHtml: headLines.join('\n  '), isNotFound: !known };
 }
 
 function sendCompressed(req, res, status, contentType, rawBody, headersObj = {}) {
@@ -368,7 +450,9 @@ function sendCompressed(req, res, status, contentType, rawBody, headersObj = {})
   res.end(buf);
 }
 
-const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#000000"/><text x="24" y="44" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="600" font-size="34" fill="#ffffff">M</text><text x="48" y="34" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="28" fill="#e42b0c">*</text></svg>`;
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8052ff"/><stop offset="100%" stop-color="#15846e"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#000000"/><polygon points="32,10 54,50 10,50" fill="none" stroke="url(#g)" stroke-width="4.5" stroke-linejoin="round"/><polygon points="32,22 43,43 21,43" fill="#8052ff"/><circle cx="48" cy="18" r="4" fill="#ffb829"/></svg>`;
+
+const OG_IMAGE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs><linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8052ff"/><stop offset="100%" stop-color="#15846e"/></linearGradient></defs><rect width="1200" height="630" fill="#000000"/><polygon points="104,76 130,122 78,122" fill="none" stroke="url(#og)" stroke-width="4"/><text x="150" y="114" font-family="system-ui,-apple-system,sans-serif" font-size="30" font-weight="600" letter-spacing="4" fill="#ffffff">MIHENK</text><text x="80" y="210" font-family="system-ui,-apple-system,sans-serif" font-size="18" font-weight="600" letter-spacing="3" fill="#ffb829">CANLI TEKLİF ODASI &amp; SHA-256 MÜHÜR</text><text x="80" y="310" font-family="system-ui,-apple-system,sans-serif" font-size="78" font-weight="400" letter-spacing="-3" fill="#ffffff">Teklif gönderme.</text><text x="80" y="395" font-family="system-ui,-apple-system,sans-serif" font-size="78" font-weight="400" letter-spacing="-3" fill="#ffffff">Anlaşmayı mühürle.</text><text x="80" y="470" font-family="system-ui,-apple-system,sans-serif" font-size="24" font-weight="200" fill="#bdbdbd">X-Ray tereddüt radarı · Gizli taban marj kalkanı · KVKK uyumlu</text><rect x="80" y="510" width="260" height="54" rx="27" fill="#8052ff"/><text x="210" y="544" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="18" font-weight="600" letter-spacing="1.5" fill="#ffffff">ÜCRETSİZ BAŞLA</text><g fill="none" stroke-width="2"><polygon points="940,150 966,196 914,196" stroke="#8052ff"/><polygon points="1010,210 1034,250 986,250" stroke="#ffb829"/><polygon points="880,240 906,284 854,284" stroke="#15846e"/><polygon points="960,290 990,340 930,340" stroke="#8052ff"/><polygon points="1055,310 1078,350 1032,350" stroke="#c084fc"/><polygon points="910,375 934,415 886,415" stroke="#ffb829"/><polygon points="1005,405 1032,450 978,450" stroke="#15846e"/><polygon points="850,330 870,364 830,364" stroke="#38bdf8"/></g></svg>`;
 
 function inspectAndRecordProbes(db, req, userId, fields) {
   const ip = getClientIp(req);
@@ -932,6 +1016,10 @@ export function createMihenkServer(options = {}) {
           }
 
           const platformMrrTry = (proUsers * settings.pro_price_try) + (agencyUsers * settings.agency_price_try);
+          const reports = listContentReports(db, 100);
+          const openReportsCount = reports.filter((r) => r.status === 'open').length;
+          const contactMessages = listContactMessages(db, 50);
+          const newsletterSubscribers = listNewsletterSubscribers(db, 100);
           sendJson(req, res, 200, {
             kpis: {
               totalUsers: users.length,
@@ -940,11 +1028,53 @@ export function createMihenkServer(options = {}) {
               agencyUsers,
               platformMrrTry,
               totalDeals: allDeals.length,
-              totalSeals: allSeals.length
+              totalSeals: allSeals.length,
+              openReportsCount,
+              contactCount: contactMessages.length,
+              newsletterCount: newsletterSubscribers.filter((s) => s.status === 'active').length
             },
             users,
+            reports,
+            contactMessages,
+            newsletterSubscribers,
             settings
           }, corsHeaders);
+          return;
+        }
+
+        const reportActionMatch = pathname.match(/^\/api\/admin\/reports\/([^/]+)\/action$/);
+        if (method === 'POST' && reportActionMatch) {
+          if (!ensureCsrfOrReject()) return;
+          const reportId = reportActionMatch[1];
+          const body = await readJsonBody(req, 32 * 1024);
+          const action = String(body.action || '').trim();
+          if (!['takedown', 'dismiss'].includes(action)) {
+            sendError(req, res, 400, 'invalid_action', 'Geçersiz moderasyon aksiyonu.', corsHeaders);
+            return;
+          }
+          const existing = listContentReports(db, 200).find((r) => r.id === reportId);
+          if (!existing) {
+            sendError(req, res, 404, 'report_not_found', 'Bildirim kaydı bulunamadı.', corsHeaders);
+            return;
+          }
+          let dealRemoved = false;
+          if (action === 'takedown' && existing.target_deal_slug) {
+            dealRemoved = takedownDealContent(db, existing.target_deal_slug);
+          }
+          const updated = resolveContentReport(db, reportId, {
+            status: action === 'takedown' ? 'removed' : 'dismissed',
+            adminNote: sanitizePlainText(body.adminNote || (action === 'takedown' ? 'İçerik 5846 FSEK / moderasyon kapsamında kaldırıldı.' : 'İnceleme tamamlandı, ihlal tespit edilmedi.'), 240)
+          });
+          logSecurityEvent(db, {
+            severity: 'info',
+            eventType: `admin_report_${action}`,
+            ip,
+            userAgent: ua,
+            userId: currentUser.id,
+            path: pathname,
+            details: { reportId, targetSlug: existing.target_deal_slug, dealRemoved }
+          });
+          sendJson(req, res, 200, { ok: true, report: updated, dealRemoved }, corsHeaders);
           return;
         }
 
@@ -1492,7 +1622,161 @@ export function createMihenkServer(options = {}) {
         return;
       }
 
-      // SEO: robots.txt, sitemap.xml, favicon
+      // Public Compliance & Communication Endpoints: Contact, Newsletter, Unsubscribe, Copyright/Content Reports
+      if (method === 'POST' && pathname === '/api/contact') {
+        const body = await readJsonBody(req, 32 * 1024);
+        const name = sanitizePlainText(body.name || '', 120);
+        const email = String(body.email || '').trim().toLowerCase();
+        const company = sanitizePlainText(body.company || '', 120);
+        const topic = sanitizePlainText(body.topic || 'genel', 60);
+        const message = sanitizePlainText(body.message || '', 2000);
+        if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || message.length < 5) {
+          sendError(req, res, 400, 'validation_error', 'Ad soyad, geçerli e-posta ve en az 5 karakter mesaj zorunludur.', corsHeaders);
+          return;
+        }
+        if (body.kvkkAccepted !== true) {
+          sendError(req, res, 400, 'kvkk_required', 'KVKK aydınlatma onayı gereklidir.', corsHeaders);
+          return;
+        }
+        inspectAndRecordProbes(db, req, currentUser?.id, { name, company, message });
+        const saved = createContactMessage(db, { name, email, company, topic, message, kvkkAccepted: true, ip });
+        broadcastSse('admin_alert', { kind: 'contact', id: saved.id, from: email, topic });
+        sendJson(req, res, 201, { ok: true, id: saved.id, message: 'Mesajınız alındı. En kısa sürede dönüş yapılacaktır.' }, corsHeaders);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/newsletter/subscribe') {
+        const body = await readJsonBody(req, 16 * 1024);
+        const email = String(body.email || '').trim().toLowerCase();
+        const name = sanitizePlainText(body.name || '', 100);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          sendError(req, res, 400, 'invalid_email', 'Geçerli bir e-posta adresi girin.', corsHeaders);
+          return;
+        }
+        if (body.kvkkAccepted !== true) {
+          sendError(req, res, 400, 'kvkk_required', 'Bülten ve KVKK aydınlatma onayı gereklidir.', corsHeaders);
+          return;
+        }
+        const sub = subscribeNewsletter(db, { email, name, kvkkAccepted: true });
+        const origin = getPublicOrigin(req);
+        const unsubscribeUrl = `${origin}/unsubscribe/${encodeURIComponent(sub.unsubscribe_token)}`;
+        sendJson(req, res, 201, {
+          ok: true,
+          subscriberId: sub.id,
+          email: sub.email,
+          unsubscribeUrl,
+          senderAddress: 'Tayfun Kaya — Mihenk Digital Labs, Levent Mah. Büyükdere Cad. No:185, Şişli / İstanbul, Türkiye · tayfun@mihenklabs.io'
+        }, corsHeaders);
+        return;
+      }
+
+      const unsubMatch = pathname.match(/^\/api\/unsubscribe\/([^/]+)$/);
+      if ((method === 'GET' || method === 'POST') && (unsubMatch || pathname === '/api/unsubscribe')) {
+        let token = unsubMatch ? unsubMatch[1] : '';
+        if (!token && method === 'POST') {
+          const body = await readJsonBody(req, 8 * 1024);
+          token = String(body.token || '').trim();
+        }
+        const unsub = unsubscribeNewsletterByToken(db, token);
+        if (!unsub) {
+          sendError(req, res, 404, 'token_not_found', 'Abonelik çıkış bağlantısı geçersiz veya bulunamadı.', corsHeaders);
+          return;
+        }
+        sendJson(req, res, 200, {
+          ok: true,
+          email: unsub.email,
+          status: unsub.status,
+          unsubscribedAt: unsub.unsubscribed_at,
+          senderAddress: 'Tayfun Kaya — Mihenk Digital Labs, Levent Mah. Büyükdere Cad. No:185, Şişli / İstanbul, Türkiye'
+        }, corsHeaders);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/reports') {
+        const body = await readJsonBody(req, 32 * 1024);
+        const reportType = ['copyright', 'user_content', 'media_upload'].includes(body.reportType) ? body.reportType : 'copyright';
+        const targetUrl = sanitizePlainText(body.targetUrl || '', 300);
+        const targetDealSlug = sanitizePlainText(body.targetDealSlug || '', 120);
+        const mediaFilename = sanitizePlainText(body.mediaFilename || '', 180);
+        const reporterName = sanitizePlainText(body.reporterName || '', 120);
+        const reporterEmail = String(body.reporterEmail || '').trim().toLowerCase();
+        const reason = sanitizePlainText(body.reason || '', 2000);
+        if (!reporterName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reporterEmail) || reason.length < 5) {
+          sendError(req, res, 400, 'validation_error', 'Bildiren adı, geçerli e-posta ve açıklama zorunludur.', corsHeaders);
+          return;
+        }
+        inspectAndRecordProbes(db, req, currentUser?.id, { targetUrl, reason, mediaFilename });
+        const saved = createContentReport(db, {
+          reportType,
+          targetUrl,
+          targetDealSlug,
+          mediaFilename,
+          reporterName,
+          reporterEmail,
+          reason
+        });
+        logSecurityEvent(db, {
+          severity: 'medium',
+          eventType: 'content_or_copyright_report',
+          ip,
+          userAgent: ua,
+          userId: currentUser?.id || '',
+          path: pathname,
+          details: { reportId: saved.id, reportType, targetDealSlug, mediaFilename }
+        });
+        broadcastSse('admin_alert', {
+          kind: 'report',
+          id: saved.id,
+          reportType,
+          targetDealSlug,
+          mediaFilename,
+          reporterEmail
+        });
+        sendJson(req, res, 201, {
+          ok: true,
+          reportId: saved.id,
+          status: saved.status,
+          message: 'Bildiriminiz kaydedildi ve platform yöneticisine anlık bildirim gönderildi.'
+        }, corsHeaders);
+        return;
+      }
+
+      // SEO: robots.txt, sitemap.xml, llms.txt, favicon, og-image
+      if (method === 'GET' && pathname === '/llms.txt') {
+        const origin = getPublicOrigin(req);
+        const txt = [
+          '# MIHENK — Canlı Teklif Odası, Tereddüt Radarı ve SHA-256 Anlaşma Motoru',
+          '',
+          '> B2B hizmet sağlayıcıları, ajanslar ve danışmanlar için statik PDF teklifleri canlı anlaşma odalarına dönüştüren, alıcı tereddütlerini ölçen ve mutabakatı SHA-256 ile mühürleyen web platformu.',
+          '',
+          '## Temel Sayfalar',
+          `- Ana Sayfa: ${origin}/`,
+          `- Canlı Demo Odası: ${origin}/deal/ai-ticaret-buyume-2026?demo=1`,
+          `- SHA-256 Mühür Doğrulama Laboratuvarı: ${origin}/verify`,
+          `- SaaS Gelir & Büyüme Simülatörü: ${origin}/business`,
+          `- Sık Sorulan Sorular (SSS): ${origin}/faq`,
+          `- İletişim & Bülten: ${origin}/contact`,
+          '',
+          '## Yasal, Gizlilik ve Telif Hakları',
+          `- Gizlilik Politikası ve KVKK Aydınlatma Metni: ${origin}/privacy`,
+          `- Kullanım Şartları, Mesafeli Satış ve Abonelik Koşulları: ${origin}/terms`,
+          `- Telif Hakkı (5846 FSEK) ve İçerik Bildirim Merkezi: ${origin}/report`,
+          '',
+          '## Teknik & Gizlilik Özellikleri',
+          '- Yurt dışı font sunucusu kullanılmaz; sıfır IP sızıntısı ile yerel yazı tipi sunulur.',
+          '- Analitik çerezler yalnızca kullanıcı açık onayı ile etkinleştirilir.',
+          '- Tüm fiyatlar ve yenileme koşulları 6502 sayılı TKHK uyarınca KDV dahil şeffaf biçimde sunulur.',
+          `- Site Haritası: ${origin}/sitemap.xml`,
+          ''
+        ].join('\n');
+        sendCompressed(req, res, 200, 'text/plain; charset=utf-8', txt, {
+          ...getSecurityHeaders(req, config),
+          ...corsHeaders,
+          'Cache-Control': 'public, max-age=3600'
+        });
+        return;
+      }
+
       if (method === 'GET' && pathname === '/robots.txt') {
         const origin = getPublicOrigin(req);
         const txt = [
@@ -1502,6 +1786,7 @@ export function createMihenkServer(options = {}) {
           'Disallow: /api/',
           'Disallow: /login',
           'Disallow: /reset-password',
+          'Disallow: /unsubscribe',
           `Sitemap: ${origin}/sitemap.xml`,
           ''
         ].join('\n');
@@ -1521,7 +1806,12 @@ export function createMihenkServer(options = {}) {
           { loc: `${origin}/landing`, changefreq: 'weekly', priority: '0.9', lastmod: today },
           { loc: `${origin}/business`, changefreq: 'weekly', priority: '0.8', lastmod: today },
           { loc: `${origin}/verify`, changefreq: 'weekly', priority: '0.8', lastmod: today },
-          { loc: `${origin}/register`, changefreq: 'monthly', priority: '0.7', lastmod: today }
+          { loc: `${origin}/faq`, changefreq: 'weekly', priority: '0.8', lastmod: today },
+          { loc: `${origin}/contact`, changefreq: 'monthly', priority: '0.7', lastmod: today },
+          { loc: `${origin}/register`, changefreq: 'monthly', priority: '0.7', lastmod: today },
+          { loc: `${origin}/privacy`, changefreq: 'monthly', priority: '0.6', lastmod: today },
+          { loc: `${origin}/terms`, changefreq: 'monthly', priority: '0.6', lastmod: today },
+          { loc: `${origin}/report`, changefreq: 'monthly', priority: '0.5', lastmod: today }
         ];
         const publicDeals = listDeals(db).slice(0, 20).map((d) => ({
           loc: `${origin}/deal/${encodeURIComponent(d.slug)}`,
@@ -1544,6 +1834,15 @@ export function createMihenkServer(options = {}) {
 
       if (method === 'GET' && (pathname === '/favicon.ico' || pathname === '/assets/favicon.svg')) {
         sendCompressed(req, res, 200, 'image/svg+xml', FAVICON_SVG, {
+          ...getSecurityHeaders(req, config),
+          ...corsHeaders,
+          'Cache-Control': 'public, max-age=86400'
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/assets/og-image.svg') {
+        sendCompressed(req, res, 200, 'image/svg+xml', OG_IMAGE_SVG, {
           ...getSecurityHeaders(req, config),
           ...corsHeaders,
           'Cache-Control': 'public, max-age=86400'
@@ -1576,14 +1875,14 @@ export function createMihenkServer(options = {}) {
         return;
       }
 
-      // SPA HTML Fallback with Per-Page SEO Metadata & Verification Tags
+      // SPA HTML Fallback with Per-Page SEO Metadata, Verification Tags & Real HTTP 404
       if (method === 'GET') {
         const settings = getEffectivePublicSettings(db);
         const indexPath = path.join(PUBLIC_DIR, 'index.html');
         const template = fs.readFileSync(indexPath, 'utf8');
-        const seoHead = buildSeoMetadata(db, req, pathname, settings);
-        const html = template.replace('<!--MIHENK_HEAD_META-->', seoHead);
-        sendCompressed(req, res, 200, 'text/html; charset=utf-8', html, {
+        const { headHtml, isNotFound } = buildSeoMetadata(db, req, pathname, settings);
+        const html = template.replace('<!--MIHENK_HEAD_META-->', headHtml);
+        sendCompressed(req, res, isNotFound ? 404 : 200, 'text/html; charset=utf-8', html, {
           ...getSecurityHeaders(req, config, { gaMeasurementId: settings.ga_measurement_id }),
           ...corsHeaders,
           'Cache-Control': 'no-cache'
