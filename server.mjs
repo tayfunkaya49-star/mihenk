@@ -368,7 +368,7 @@ function sendCompressed(req, res, status, contentType, rawBody, headersObj = {})
   res.end(buf);
 }
 
-const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f5d28a"/><stop offset="100%" stop-color="#b5812c"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="#080a0e"/><rect x="4" y="4" width="56" height="56" rx="11" fill="url(#g)"/><text x="32" y="43" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="34" fill="#080a0e">M</text></svg>`;
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#000000"/><text x="24" y="44" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="600" font-size="34" fill="#ffffff">M</text><text x="48" y="34" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="28" fill="#e42b0c">*</text></svg>`;
 
 function inspectAndRecordProbes(db, req, userId, fields) {
   const ip = getClientIp(req);
