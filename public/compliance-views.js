@@ -1,4 +1,4 @@
-export const LEGAL_SENDER_ADDRESS = 'Tayfun Kaya — Mihenk Digital Labs, Levent Mah. Büyükdere Cad. No:185, Şişli / İstanbul, Türkiye · tayfun@mihenklabs.io';
+export const LEGAL_SENDER_ADDRESS = 'Tayfun Kaya · MIHENK · tayfun@mihenklabs.io';
 
 export const FAQ_DATA = [
   {
@@ -88,7 +88,7 @@ export function renderGlobalFooter() {
             Canlı teklif odaları, X-Ray tereddüt radarı ve SHA-256 kriptografik mühürleme platformu.
             Harici font sunucusu kullanılmaz; IP adresiniz yurt dışına aktarılmaz.
           </p>
-          <p style="margin:0;font-size:12px;color:var(--color-ash-gray)">${esc(LEGAL_SENDER_ADDRESS)}</p>
+          
         </div>
 
         <div class="footer-col">
