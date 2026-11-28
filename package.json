@@ -1,0 +1,14 @@
+{
+  "name": "mihenk",
+  "version": "1.0.0",
+  "description": "MIHENK — Living Deal Room, Behavioral Hesitation Radar & Cryptographic Scope-Lock Engine",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/smoke.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
