@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+CANLI-LINKLER.md
+*.log
+node_modules/
