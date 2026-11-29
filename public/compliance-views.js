@@ -113,14 +113,7 @@ export function renderGlobalFooter() {
         </div>
 
         <div class="footer-col">
-          <h3>İletişim &amp; Dizin</h3>
-          <div class="footer-links">
-            <button class="footer-link" data-nav="/contact">İletişim &amp; Bülten</button>
-            <a class="footer-link" href="/sitemap.xml" target="_blank" rel="noopener">sitemap.xml</a>
-            <a class="footer-link" href="/robots.txt" target="_blank" rel="noopener">robots.txt</a>
-            <a class="footer-link" href="/llms.txt" target="_blank" rel="noopener">llms.txt</a>
-          </div>
-        </div>
+          <h3>İletişim &amp; Destek</h3><div class="footer-links"><button class="footer-link" data-nav="/contact">İletişim &amp; Demo Talebi</button><button class="footer-link" data-nav="/contact">Bülten Aboneliği</button><button class="footer-link" data-nav="/register">Ücretsiz Hesap Oluştur</button></div></div>
       </div>
 
       <div class="footer-bottom">
