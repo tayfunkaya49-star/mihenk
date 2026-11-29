@@ -309,7 +309,7 @@ function buildSeoMetadata(db, req, pathname, settings) {
     description = 'Aradığınız sayfa bulunamadı veya taşınmış olabilir. MIHENK ana sayfasına veya canlı demo odasına dönebilirsiniz.';
     robots = 'noindex, nofollow';
   } else if (dealMatch) {
-    const deal = getDealBySlug(db, dealMatch[1]);
+    const deal = getDealBySlug(db, dealMatch[1]); if (dealMatch[1] !== 'ai-ticaret-buyume-2026') { robots = 'noindex, nofollow'; }
     if (deal) {
       title = `${deal.title} — ${deal.seller_company} | MIHENK Anlaşma Odası`;
       description = deal.subtitle || `${deal.seller_company} tarafından hazırlanmış etkileşimli canlı teklif ve kriptografik anlaşma odası.`;
@@ -1749,7 +1749,7 @@ export function createMihenkServer(options = {}) {
         const txt = [
           'User-agent: *',
           'Allow: /',
-          'Disallow: /admin',
+          'Disallow: /app', 'Disallow: /forge',
           'Disallow: /api/',
           'Disallow: /login',
           'Disallow: /reset-password',
@@ -1775,19 +1775,14 @@ export function createMihenkServer(options = {}) {
           { loc: `${origin}/verify`, changefreq: 'weekly', priority: '0.8', lastmod: today },
           { loc: `${origin}/faq`, changefreq: 'weekly', priority: '0.8', lastmod: today },
           { loc: `${origin}/contact`, changefreq: 'monthly', priority: '0.7', lastmod: today },
-          { loc: `${origin}/register`, changefreq: 'monthly', priority: '0.7', lastmod: today },
+          { loc: `${origin}/register`, changefreq: 'monthly', priority: '0.7', lastmod: today }, { loc: `${origin}/deal/ai-ticaret-buyume-2026`, changefreq: 'weekly', priority: '0.6', lastmod: today },
           { loc: `${origin}/privacy`, changefreq: 'monthly', priority: '0.6', lastmod: today },
           { loc: `${origin}/terms`, changefreq: 'monthly', priority: '0.6', lastmod: today },
           { loc: `${origin}/report`, changefreq: 'monthly', priority: '0.5', lastmod: today }
         ];
-        const publicDeals = listDeals(db).slice(0, 20).map((d) => ({
-          loc: `${origin}/deal/${encodeURIComponent(d.slug)}`,
-          changefreq: 'weekly',
-          priority: '0.6',
-          lastmod: String(d.updated_at || today).slice(0, 10)
-        }));
+        
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
-          [...staticUrls, ...publicDeals].map((u) =>
+          staticUrls.map((u) =>
             `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${escapeXml(u.lastmod)}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
           ).join('\n')
         }\n</urlset>\n`;
